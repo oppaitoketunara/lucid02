@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d6127e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LUCID-02">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>LUCID-02</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="wrap">
+  <h1>LUCID-02</h1>
+  <p class="lead">貼り付けて押すだけ。普通の文章なら暗号化、<code>L2:</code> や <code>L1:</code> で始まる文なら復号します。文章もパスフレーズも、この端末の外には送りません。</p>
+
+  <section class="panel" aria-labelledby="pp-h">
+    <h2 id="pp-h">パスフレーズ</h2>
+    <label for="pp">二人で同じものを入れる(Teamsには書かない)</label>
+    <div class="row r0">
+      <input id="pp" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例:xxxx-xxxx-xxxx-xxxx-xxxx-xxxx">
+      <button id="show" type="button" aria-pressed="false">表示</button>
+      <button id="gen" type="button">新しく生成</button>
+    </div>
+    <label class="chk"><input type="checkbox" id="remember"> この端末に記憶する(自分専用のスマホだけで)</label>
+    <div id="ppwarn" class="warn" hidden>短すぎます。12文字以上、できれば「新しく生成」で作ったものを使ってください。</div>
+    <div class="fp" id="fp">照合コード:パスフレーズを入れると表示されます</div>
+  </section>
+
+  <section class="panel" aria-labelledby="cv-h">
+    <h2 id="cv-h">変換</h2>
+    <label for="in">入力</label>
+    <textarea id="in" placeholder="送りたい文章、または受け取った暗号文を貼り付け"></textarea>
+    <div class="row">
+      <span id="stamp" class="stamp">暗号化します</span>
+      <span class="grow"></span>
+      <button id="clear" type="button">クリア</button>
+      <button id="go" class="main" type="button">変換</button>
+    </div>
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+    <label for="out" class="mt6">結果</label>
+    <textarea id="out" class="out" readonly placeholder="ここに結果が出ます"></textarea>
+    <div class="row"><button id="copy" type="button">結果をコピー</button></div>
+  </section>
+
+  <details>
+    <summary>仕組みと注意</summary>
+    <p>暗号化にはAES-256-GCMを使います。パスフレーズからの鍵作成にはPBKDF2-SHA256を60万回かけます。1通ごとにランダムなソルトとノンスを作るので、同じ文でも毎回違う暗号文になります。改ざんや入力ミスがあると、復号は失敗します。</p>
+    <p>暗号文の構成は <code>L2:</code> の後に、ソルト16バイト、ノンス12バイト、暗号文、認証タグ16バイトをURL-safe Base64(末尾の=なし)で並べたものです。</p>
+    <ul>
+      <li>照合コードは、二人のパスフレーズが一致しているかを口頭で確かめるためのものです。パスフレーズそのものは分かりません。</li>
+      <li>パスフレーズが漏れると、過去の暗号文もすべて読めます。漏れたと思ったら新しく作り直してください。</li>
+      <li>パスフレーズを忘れると、誰にも復号できません。</li>
+      <li>パスフレーズは、記憶にチェックを入れない限り、ページを閉じると消えます。チェックを入れると、その端末のブラウザ内にだけ保存されます(外には送りません)。スマホを他人に触られる可能性がある場合は記憶しないでください。</li>
+      <li>旧方式 <code>L1:</code> は読むことだけできます。L1は暗号ではなく難読化なので、新しく送る文には使いません。</li>
+    </ul>
+  </details>
+</div>
+<div id="diag" class="wrap diag"></div>
+<script src="js/core.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

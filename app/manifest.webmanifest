@@ -1,0 +1,16 @@
+{
+  "name": "LUCID-02",
+  "short_name": "LUCID-02",
+  "description": "二人で決めたパスフレーズで文章を暗号化・復号する。通信しない。",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fbfbf2",
+  "theme_color": "#d6127e",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

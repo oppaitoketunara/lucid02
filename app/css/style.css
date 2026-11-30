@@ -1,0 +1,41 @@
+/* VOICE: quiet, exact, a field instrument rather than an app.
+   IDEA: a survey-map legend — a sealed field note you encode before sending.
+   PICTURE: the converter itself, at the top, with a live mode stamp.
+   COLOUR and TYPE: map land #fbfbf2, sea #bfe3ee, ink #13242e, route magenta #d6127e; Overpass 800 + Overpass.
+   LAYOUT: one calm column; passphrase legend, converter, then how it works. */
+:root{color-scheme:light;--bg:#fbfbf2;--ink:#13242e;--soft:#4c5f69;--sea:#bfe3ee;--line:#d7dccf;--acc:#d6127e;--field:#ffffff;--ok:#1d6b46;--bad:#b3261e}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0d1c24;--ink:#e6eff2;--soft:#9db3bd;--sea:#123341;--line:#26414e;--acc:#ff5aa8;--field:#0a161c;--ok:#6fd3a0;--bad:#ff8a80}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0d1c24;--ink:#e6eff2;--soft:#9db3bd;--sea:#123341;--line:#26414e;--acc:#ff5aa8;--field:#0a161c;--ok:#6fd3a0;--bad:#ff8a80}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,"Hiragino Sans","Segoe UI","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(20px,4vw,48px) max(5vw,16px) 64px}
+h1{font-weight:800;font-size:clamp(32px,6vw,46px);line-height:1.05;margin:0 0 6px;letter-spacing:-.01em}
+.lead{color:var(--soft);margin:0 0 24px;max-width:60ch}
+.panel{background:var(--sea);border-radius:14px;padding:18px;margin-bottom:18px}
+.panel h2{font-size:17px;font-weight:800;margin:0 0 10px}
+label{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+input,textarea{width:100%;font:16px/1.5 inherit;color:var(--ink);background:var(--field);border:1.5px solid var(--line);border-radius:10px;padding:11px 12px}
+textarea{min-height:150px;resize:vertical;font-family:inherit}
+textarea.out{min-height:120px;word-break:break-all}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.row input{flex:1 1 240px}
+button{font:600 15px/1 inherit;font-family:inherit;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button.main{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:800;padding:0 22px}
+button:disabled{opacity:.5;cursor:wait}
+.fp{font-size:14px;color:var(--soft);margin-top:10px;overflow-wrap:anywhere}
+.fp b{color:var(--ink);font-weight:800}
+.stamp{display:inline-block;font-weight:800;font-size:14px;padding:5px 10px;border-radius:999px;border:2px solid var(--acc);color:var(--acc)}
+.stamp.dec{border-color:var(--ok);color:var(--ok)}
+.msg{min-height:1.6em;font-size:14px;margin-top:8px}
+.msg.bad{color:var(--bad)}.msg.ok{color:var(--ok)}
+.chk{display:flex;gap:10px;align-items:center;font-weight:400;font-size:14px;margin-top:10px;min-height:44px}.chk input{width:22px;height:22px;flex:none}
+.warn{font-size:14px;color:var(--bad);margin-top:6px}
+details{border-top:1.5px solid var(--line);padding-top:14px;margin-top:8px}
+summary{font-weight:800;cursor:pointer;min-height:44px;display:flex;align-items:center}
+details p,details li{color:var(--soft);font-size:15px;max-width:66ch}
+code{overflow-wrap:anywhere;font-size:14px}
+@media (prefers-reduced-motion:no-preference){.stamp{transition:all .2s ease}}
+@media(max-width:600px){.row button{flex:1 1 auto}}
+.r0{margin-top:0}.grow{flex:1}.mt6{margin-top:6px}.diag{padding-top:0!important;font-size:13px;color:var(--soft);overflow-wrap:anywhere}
+@supports (padding:max(0px)){.wrap{padding-left:max(5vw,16px,env(safe-area-inset-left));padding-right:max(5vw,16px,env(safe-area-inset-right))}}
