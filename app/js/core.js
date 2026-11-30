@@ -44,8 +44,15 @@ async function l2Encrypt(text, pass) {
   return L2_PREFIX + b64u(buf);
 }
 
+// 貼り付け時に混ざる空白・改行・見えない文字を除き、先頭の L は大文字小文字どちらでも受け付ける
+function cleanCipher(cipher, prefix) {
+  const t = cipher.replace(/[\s\u200b-\u200d\ufeff]+/g, "");
+  if (t.slice(0, prefix.length).toUpperCase() !== prefix) throw new Error("暗号文の形式が正しくありません");
+  return t.slice(prefix.length);
+}
+
 async function l2Decrypt(cipher, pass) {
-  const raw = unb64u(cipher.slice(L2_PREFIX.length).trim());
+  const raw = unb64u(cleanCipher(cipher, L2_PREFIX));
   if (raw.length < 16 + 12 + 16) throw new Error("暗号文が短すぎます。途中で切れていないか確認してください");
   const key = await l2Key(pass, raw.slice(0, 16));
   let pt;
@@ -69,7 +76,7 @@ function l1Shift(s, k) {
 }
 
 function l1Decrypt(cipher) {
-  const body = l1Shift([...cipher.slice(L1_PREFIX.length).trim()].reverse().join(""), -L1_KEY);
+  const body = l1Shift([...cleanCipher(cipher, L1_PREFIX)].reverse().join(""), -L1_KEY);
   try {
     return DEC.decode(unb64u(body));
   } catch (e) {

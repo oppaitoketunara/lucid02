@@ -38,7 +38,7 @@
   <section class="panel" aria-labelledby="cv-h">
     <h2 id="cv-h">変換</h2>
     <label for="in">入力</label>
-    <textarea id="in" placeholder="送りたい文章、または受け取った暗号文を貼り付け"></textarea>
+    <textarea id="in" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="送りたい文章、または受け取った暗号文を貼り付け"></textarea>
     <div class="row">
       <span id="stamp" class="stamp">暗号化します</span>
       <span class="grow"></span>
@@ -47,7 +47,7 @@
     </div>
     <div id="msg" class="msg" role="status" aria-live="polite"></div>
     <label for="out" class="mt6">結果</label>
-    <textarea id="out" class="out" readonly placeholder="ここに結果が出ます"></textarea>
+    <textarea id="out" class="out" readonly autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="ここに結果が出ます"></textarea>
     <div class="row"><button id="copy" type="button">結果をコピー</button></div>
   </section>
 

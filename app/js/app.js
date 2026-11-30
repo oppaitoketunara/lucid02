@@ -5,7 +5,7 @@ window.addEventListener("unhandledrejection", function (e) { var d = document.ge
 const $ = (id) => document.getElementById(id);
 const pp = $("pp"), inp = $("in"), out = $("out"), msg = $("msg"), stamp = $("stamp"), go = $("go");
 const say = (t, cls) => { msg.textContent = t; msg.className = "msg" + (cls ? " " + cls : ""); };
-const mode = () => { const t = inp.value.trimStart(); return t.startsWith("L2:") ? "l2" : t.startsWith("L1:") ? "l1" : "enc"; };
+const mode = () => { const m = /^[\s\u200b-\u200d\ufeff]*[lL]([12]):/.exec(inp.value); return m ? "l" + m[1] : "enc"; };
 const paintMode = () => {
   const m = mode();
   stamp.textContent = m === "enc" ? "暗号化します" : m === "l2" ? "復号します(L2)" : "復号します(L1・旧方式)";
