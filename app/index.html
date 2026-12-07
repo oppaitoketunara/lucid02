@@ -38,7 +38,7 @@
   <section class="panel" aria-labelledby="cv-h">
     <h2 id="cv-h">変換</h2>
     <label for="in">入力</label>
-    <textarea id="in" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="送りたい文章、または受け取った暗号文を貼り付け(画像の暗号文が何通かある時は全部続けて貼る)"></textarea>
+    <textarea id="in" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="送りたい文章・画像、または受け取った暗号文を貼り付け(画像の暗号文が何通かある時は全部続けて貼る)"></textarea>
     <div class="row">
       <span id="stamp" class="stamp">暗号化します</span>
       <span class="grow"></span>
@@ -46,7 +46,8 @@
       <button id="go" class="main" type="button">変換</button>
     </div>
     <div class="row imgrow">
-      <label for="pick" class="btnlike">画像を選んで暗号化</label>
+      <button id="pasteimg" type="button">画像を貼り付け</button>
+      <label for="pick" class="btnlike">画像を選ぶ</label>
       <input type="file" id="pick" accept="image/*" class="vh">
       <select id="size" aria-label="画像の大きさ">
         <option value="1">小さめ・1通</option>

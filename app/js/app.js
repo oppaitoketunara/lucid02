@@ -127,10 +127,32 @@ function renderParts(parts) {
   });
   box.hidden = false;
 }
-$("pick").addEventListener("change", async (e) => {
+$("pick").addEventListener("change", (e) => {
   const file = e.target.files && e.target.files[0];
   e.target.value = "";
-  if (!file) return;
+  if (file) encryptImage(file);
+});
+// 入力欄に画像を貼り付け・ドロップした時は、文章ではなく画像として暗号化する
+const imageFrom = (dt) => {
+  if (!dt) return null;
+  for (const f of dt.files || []) if (f.type.startsWith("image/")) return f;
+  for (const it of dt.items || []) if (it.kind === "file" && it.type.startsWith("image/")) { const f = it.getAsFile(); if (f) return f; }
+  return null;
+};
+inp.addEventListener("paste", (e) => { const f = imageFrom(e.clipboardData); if (f) { e.preventDefault(); encryptImage(f); } });
+inp.addEventListener("dragover", (e) => { if (e.dataTransfer && [...(e.dataTransfer.items || [])].some((i) => i.kind === "file")) e.preventDefault(); });
+inp.addEventListener("drop", (e) => { const f = imageFrom(e.dataTransfer); if (f) { e.preventDefault(); encryptImage(f); } });
+$("pasteimg").addEventListener("click", async () => {
+  if (!navigator.clipboard || !navigator.clipboard.read) { say("このブラウザでは、ボタンからの貼り付けができません。入力欄に直接貼るか「画像を選ぶ」を使ってください", "bad"); return; }
+  try {
+    for (const item of await navigator.clipboard.read()) {
+      const t = item.types.find((x) => x.startsWith("image/"));
+      if (t) { await encryptImage(await item.getType(t)); return; }
+    }
+    say("コピーされた画像が見つかりません。先に画像をコピーしてください", "bad");
+  } catch (err) { say("クリップボードを読めませんでした。入力欄に直接貼るか「画像を選ぶ」を使ってください", "bad"); }
+});
+async function encryptImage(file) {
   if (!pp.value) { say("先にパスフレーズを入れてください", "bad"); pp.focus(); return; }
   const maxParts = +$("size").value;
   hideImage(); hideParts(); out.value = ""; say("画像を準備中…");
@@ -151,7 +173,7 @@ $("pick").addEventListener("change", async (e) => {
     if (parts.length === 1) { out.value = parts[0]; say("画像を暗号化しました(1通・原文との一致を確認済み)。結果をコピーして送ってください", "ok"); }
     else { renderParts(parts); say("画像を" + parts.length + "通に分けて暗号化しました(一致を確認済み)。1通ずつコピーして送ってください", "ok"); }
   } catch (err) { say(err.message || "画像を処理できませんでした", "bad"); }
-});
+}
 $("copy").addEventListener("click", async () => {
   if (!out.value) { say("コピーする結果がありません", "bad"); return; }
   try { await navigator.clipboard.writeText(out.value); say("コピーしました", "ok"); }
