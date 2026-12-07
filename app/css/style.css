@@ -37,5 +37,15 @@ details p,details li{color:var(--soft);font-size:15px;max-width:66ch}
 code{overflow-wrap:anywhere;font-size:14px}
 @media (prefers-reduced-motion:no-preference){.stamp{transition:all .2s ease}}
 @media(max-width:600px){.row button{flex:1 1 auto}}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+.btnlike{display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);color:var(--ink);background:transparent;cursor:pointer;text-decoration:none}
+.vh:focus-visible+select,.imgrow label:focus-within{outline:3px solid var(--acc)}
+select{font:16px/1.2 inherit;font-family:inherit;min-height:44px;padding:0 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--field);color:var(--ink)}
+.imgrow{margin-top:8px}
+.parts{display:grid;gap:8px;margin-top:10px}
+.part{display:flex;align-items:center;gap:10px;background:var(--field);border:1.5px solid var(--line);border-radius:10px;padding:6px 6px 6px 12px}
+.part span{flex:1;font-size:14px}.part.done{border-color:var(--ok)}.part.done span::after{content:" ✓ コピー済み";color:var(--ok);font-weight:600}
+.imgbox{margin:12px 0 0}.imgbox img{display:block;max-width:100%;max-height:70vh;border-radius:10px;background:var(--field)}
+.imgbox figcaption{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px;font-size:14px;color:var(--soft)}
 .r0{margin-top:0}.grow{flex:1}.mt6{margin-top:6px}.diag{padding-top:0!important;font-size:13px;color:var(--soft);overflow-wrap:anywhere}
 @supports (padding:max(0px)){.wrap{padding-left:max(5vw,16px,env(safe-area-inset-left));padding-right:max(5vw,16px,env(safe-area-inset-right))}}

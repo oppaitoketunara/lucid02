@@ -5,10 +5,13 @@ window.addEventListener("unhandledrejection", function (e) { var d = document.ge
 const $ = (id) => document.getElementById(id);
 const pp = $("pp"), inp = $("in"), out = $("out"), msg = $("msg"), stamp = $("stamp"), go = $("go");
 const say = (t, cls) => { msg.textContent = t; msg.className = "msg" + (cls ? " " + cls : ""); };
-const mode = () => { const m = /^[\s\u200b-\u200d\ufeff]*[lL]([12]):/.exec(inp.value); return m ? "l" + m[1] : "enc"; };
+const mode = () => {
+  if (/l2p:[A-Za-z0-9_-]{4}\.\d/i.test(inp.value.replace(/[\s\u200b-\u200d\ufeff]+/g, ""))) return "img";
+  const m = /^[\s\u200b-\u200d\ufeff]*[lL]([12]):/.exec(inp.value); return m ? "l" + m[1] : "enc";
+};
 const paintMode = () => {
   const m = mode();
-  stamp.textContent = m === "enc" ? "暗号化します" : m === "l2" ? "復号します(L2)" : "復号します(L1・旧方式)";
+  stamp.textContent = m === "enc" ? "暗号化します" : m === "img" ? "画像を復号します" : m === "l2" ? "復号します(L2)" : "復号します(L1・旧方式)";
   stamp.className = "stamp" + (m === "enc" ? "" : " dec");
 };
 let fpTimer = null, fpSeq = 0;
@@ -33,8 +36,16 @@ const run = async () => {
   if (!text) { say("入力が空です", "bad"); return; }
   if (m !== "l1" && !pp.value) { say("先にパスフレーズを入れてください", "bad"); pp.focus(); return; }
   go.disabled = true; say("処理中…");
+  hideImage(); hideParts();
   try {
     let r;
+    if (m === "img") {
+      const res = await imgDecryptParts(text, pp.value);
+      out.value = "";
+      if (res.incomplete) say(res.have + "/" + res.n + "通 受け取り済み。足りないのは " + res.missing.join("・") + " 通目です。入力欄に続けて貼り付けてから、もう一度「変換」を押してください", "bad");
+      else { showImage(res.mime, res.bytes, "復号した画像"); say("画像を復号しました。長押しか「画像を保存」で保存できます", "ok"); }
+      return;
+    }
     if (m === "enc") {
       r = await l2Encrypt(text, pp.value);
       if ((await l2Decrypt(r, pp.value)) !== text) throw new Error("検証に失敗しました。もう一度試してください");
@@ -57,7 +68,90 @@ $("gen").addEventListener("click", () => {
   pp.value = genPassphrase(); pp.type = "text"; $("show").textContent = "隠す"; $("show").setAttribute("aria-pressed", "true");
   paintPass(); say("パスフレーズを生成しました。相手には対面かLINEで伝えてください", "ok");
 });
-$("clear").addEventListener("click", () => { inp.value = ""; out.value = ""; say(""); paintMode(); inp.focus(); });
+$("clear").addEventListener("click", () => { inp.value = ""; out.value = ""; say(""); hideImage(); hideParts(); paintMode(); inp.focus(); });
+
+// ---- 画像 ----
+let imgUrl = null;
+const EXT = { "image/jpeg": "jpg", "image/gif": "gif", "image/png": "png", "image/webp": "webp" };
+const kb = (n) => (n / 1024).toFixed(n < 10240 ? 1 : 0) + "KB";
+function hideImage() { $("imgbox").hidden = true; if (imgUrl) { URL.revokeObjectURL(imgUrl); imgUrl = null; } }
+function hideParts() { $("parts").hidden = true; $("parts").textContent = ""; }
+function showImage(mime, bytes, label) {
+  hideImage();
+  imgUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
+  $("img").src = imgUrl; $("img").alt = label;
+  $("save").href = imgUrl; $("save").download = "lucid-" + Date.now() + "." + (EXT[mime] || "img");
+  $("imginfo").textContent = label + "(" + kb(bytes.length) + ")";
+  $("imgbox").hidden = false;
+}
+function loadImg(file) {
+  return new Promise((ok, ng) => {
+    const u = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { URL.revokeObjectURL(u); ok(im); };
+    im.onerror = () => { URL.revokeObjectURL(u); ng(new Error("この画像は読み込めません(形式に対応していない可能性があります)")); };
+    im.src = u;
+  });
+}
+const toJpeg = (cv, q) => new Promise((ok, ng) => cv.toBlob((b) => b ? ok(b) : ng(new Error("画像の変換に失敗しました")), "image/jpeg", q));
+// 予算(バイト)に収まるまで、大きさと画質を下げながらJPEGにする。位置情報などのメタデータはここで消える
+async function compressToBudget(file, budget) {
+  const im = await loadImg(file);
+  const W = im.naturalWidth, H = im.naturalHeight, side = Math.max(W, H);
+  if (!side) throw new Error("画像の大きさが読み取れません");
+  const dims = [1600, 1280, 1080, 960, 840, 720, 640, 560, 480, 400, 340, 280, 220, 160].filter((d) => d < side);
+  dims.unshift(Math.min(side, 1600));
+  const cv = document.createElement("canvas"), cx = cv.getContext("2d");
+  for (const d of [...new Set(dims)]) {
+    const sc = d / side;
+    cv.width = Math.max(1, Math.round(W * sc)); cv.height = Math.max(1, Math.round(H * sc));
+    cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height);
+    cx.drawImage(im, 0, 0, cv.width, cv.height);
+    for (const q of [0.82, 0.7, 0.6, 0.5, 0.42, 0.35]) {
+      const b = await toJpeg(cv, q);
+      if (b.size <= budget) return { bytes: new Uint8Array(await b.arrayBuffer()), w: cv.width, h: cv.height };
+    }
+  }
+  throw new Error("この通数には収まりませんでした。大きさを上げて試してください");
+}
+function renderParts(parts) {
+  const box = $("parts"); box.textContent = "";
+  parts.forEach((p, i) => {
+    const row = document.createElement("div"); row.className = "part";
+    const label = document.createElement("span"); label.textContent = (i + 1) + "/" + parts.length + "通目(" + p.length + "字)";
+    const b = document.createElement("button"); b.type = "button"; b.textContent = "コピー";
+    b.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(p); row.classList.add("done"); say((i + 1) + "通目をコピーしました。送ったら次の通へ", "ok"); }
+      catch (e) { out.value = p; out.focus(); out.select(); out.setSelectionRange(0, p.length); say("自動コピーできませんでした。結果欄に" + (i + 1) + "通目を入れて選択したので、手動でコピーしてください", "bad"); }
+    });
+    row.append(label, b); box.append(row);
+  });
+  box.hidden = false;
+}
+$("pick").addEventListener("change", async (e) => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  if (!pp.value) { say("先にパスフレーズを入れてください", "bad"); pp.focus(); return; }
+  const maxParts = +$("size").value;
+  hideImage(); hideParts(); out.value = ""; say("画像を準備中…");
+  try {
+    let bytes, mime, note = "";
+    if (file.type === "image/gif" && file.size <= imageBudget(maxParts, "image/gif")) {
+      bytes = new Uint8Array(await file.arrayBuffer()); mime = "image/gif"; note = "GIFは動くまま";
+    } else {
+      const r = await compressToBudget(file, imageBudget(maxParts, "image/jpeg"));
+      bytes = r.bytes; mime = "image/jpeg"; note = r.w + "×" + r.h;
+      if (file.type === "image/gif") note += "・GIFが大きいので静止画にしました";
+    }
+    say("暗号化中…");
+    const parts = await imgEncryptParts(bytes, mime, pp.value);
+    const back = await imgDecryptParts(parts.join("\n"), pp.value);
+    if (back.incomplete || back.bytes.length !== bytes.length || back.bytes.some((v, i) => v !== bytes[i])) throw new Error("検証に失敗しました。もう一度試してください");
+    showImage(mime, bytes, "送る画像・" + note);
+    if (parts.length === 1) { out.value = parts[0]; say("画像を暗号化しました(1通・原文との一致を確認済み)。結果をコピーして送ってください", "ok"); }
+    else { renderParts(parts); say("画像を" + parts.length + "通に分けて暗号化しました(一致を確認済み)。1通ずつコピーして送ってください", "ok"); }
+  } catch (err) { say(err.message || "画像を処理できませんでした", "bad"); }
+});
 $("copy").addEventListener("click", async () => {
   if (!out.value) { say("コピーする結果がありません", "bad"); return; }
   try { await navigator.clipboard.writeText(out.value); say("コピーしました", "ok"); }
