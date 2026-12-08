@@ -15,9 +15,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/style.css?v=11">
+<link rel="stylesheet" href="css/style.css?v=12">
 </head>
-<body data-v="11">
+<body data-v="12">
 <div class="wrap">
   <header class="top">
     <h1>LUCID</h1>
@@ -80,7 +80,7 @@
   </section>
 
   <section class="panel" id="ht" role="tabpanel" aria-labelledby="tab-ht" hidden>
-    <p class="note">普通のメッセージの中に、裏の文章を見えない文字で隠します。できた文はそのままLINEやTeamsに貼れます。末尾の「。」が隠しありの目印です。</p>
+    <p class="note">見た目は普通の文、中に裏の文章。そのまま貼って送れる。末尾の「。」が目印。</p>
     <label for="htcover">① 表の文章(相手にも見える)</label>
     <textarea id="htcover" class="sm" placeholder="例:了解、あとで連絡するね"></textarea>
     <label for="htsecret" class="mt10">② 裏の文章(隠したい中身)</label>
@@ -92,11 +92,11 @@
       <textarea id="htout" class="out sm" readonly></textarea>
       <div class="row"><button id="htcopy" class="main wide" type="button">コピー</button></div>
     </div>
-    <p class="note">受け取った時は「変換」タブで「貼り付けて変換」を押せば裏が出ます。</p>
+    <p class="note">受け取り:「変換」タブで「貼り付けて変換」。</p>
   </section>
 
   <section class="panel" id="st" role="tabpanel" aria-labelledby="tab-st" hidden>
-    <p class="note">表の写真の中に、裏の画像を隠した1枚のファイルを作ります。LINE・Teamsでは<b>ファイル送信</b>で送ってください(写真として送ると壊れます)。</p>
+    <p class="note">見た目は表の写真、中に裏の画像。<b>必ずファイル送信で</b>(写真で送ると消える)。</p>
     <div class="row r0 big">
       <label for="cover" class="btnlike">① 表の画像を選ぶ</label>
       <input type="file" id="cover" accept="image/*" class="vh">
@@ -113,11 +113,11 @@
       <button id="stshare" class="main" type="button">送る(ファイルで共有)</button>
       <a id="stsave" class="btnlike" download>保存</a>
     </div>
-    <p class="note">受け取った時は「変換」タブの「画像を選ぶ」でそのファイルを開けば裏が出ます。</p>
+    <p class="note">受け取り:「変換」タブの「画像を選ぶ」で開く。</p>
   </section>
 </div>
 <div id="diag" class="wrap diag"></div>
-<script src="js/core.js?v=11"></script>
-<script src="js/app.js?v=11"></script>
+<script src="js/core.js?v=12"></script>
+<script src="js/app.js?v=12"></script>
 </body>
 </html>
