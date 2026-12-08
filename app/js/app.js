@@ -334,7 +334,7 @@ sheetGestures(tpl, $("tplgrab"));
 // 2段階: 1段目はジャンル一覧、タップでそのジャンルの文の一覧へ。検索中だけ全ジャンルから探す
 let tplCat = null;
 const CHEV = '<svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg>';
-const useTpl = (t) => { $("htcover").value = t; haptic("tick"); tpl.close(); htSay(""); };
+const useTpl = (t) => { $("htcover").value = t; recentTpl.add(t); haptic("tick"); tpl.close(); htSay(""); };
 const tplItem = (t) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.addEventListener("click", () => useTpl(t)); return b; };
 function renderTpl() {
   const list = $("tpllist"), q = $("tplq").value.trim();
@@ -375,6 +375,17 @@ $("tplopen").addEventListener("click", () => { tplCat = null; $("tplq").value = 
 $("tpldone").addEventListener("click", () => tpl.close());
 $("tplback").addEventListener("click", tplBack);
 $("tplq").addEventListener("input", renderTpl);
+// おまかせ: 100個からランダムに1つ。最近使った15個は避ける(同じ文が続いて目立つのを防ぐ)
+const ALL_TPL = TEMPLATES.flatMap((c) => c.items);
+const recentTpl = { get() { try { return JSON.parse(localStorage.getItem("lucid02-tplrecent") || "[]"); } catch (e) { return []; } },
+  add(t) { try { localStorage.setItem("lucid02-tplrecent", JSON.stringify([t, ...this.get().filter((x) => x !== t)].slice(0, 15))); } catch (e) {} } };
+$("tplrand").addEventListener("click", () => {
+  const recent = new Set(recentTpl.get());
+  const pool = ALL_TPL.filter((t) => !recent.has(t) && t !== $("htcover").value);
+  const src = pool.length ? pool : ALL_TPL;
+  const t = src[crypto.getRandomValues(new Uint32Array(1))[0] % src.length];
+  $("htcover").value = t; recentTpl.add(t); haptic("tick"); htSay("");
+});
 // 左端から右へなぞると1段戻る
 { let x0 = null, y0 = 0;
   tpl.addEventListener("pointerdown", (e) => { const r = tpl.getBoundingClientRect(); x0 = (tplCat !== null && e.clientX - r.left < 28) ? e.clientX : null; y0 = e.clientY; });
