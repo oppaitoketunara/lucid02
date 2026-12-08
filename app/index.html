@@ -16,9 +16,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/style.css?v=15">
+<link rel="stylesheet" href="css/style.css?v=16">
 </head>
-<body data-v="15">
+<body data-v="16">
 <div class="wrap">
   <header class="top">
     <h1>LUCID</h1>
@@ -77,7 +77,6 @@
       <textarea id="htcover" class="sm" placeholder="例:了解、あとで連絡する"></textarea>
       <div class="row">
         <button id="tplopen" class="gray" type="button" aria-haspopup="dialog" aria-controls="tplsheet">定型文から選ぶ</button>
-        <button id="tplrand" class="gray" type="button">おまかせ</button>
       </div>
       <label for="htsecret" class="fl mt">裏の文章(隠したい中身)</label>
       <textarea id="htsecret" class="sm" placeholder="隠したい文章"></textarea>
@@ -147,14 +146,14 @@
 <dialog id="tplsheet" class="sheet tall" aria-labelledby="tplsheet-h">
   <div class="sheettop" id="tplgrab">
     <div class="grabber" aria-hidden="true"></div>
-    <div class="sheethead"><h2 id="tplsheet-h">定型文</h2><button id="tpldone" class="plain" type="button">閉じる</button></div>
+    <div class="sheethead"><button id="tplback" class="plain back" type="button" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg>定型文</button><h2 id="tplsheet-h">定型文</h2><button id="tpldone" class="plain" type="button">閉じる</button></div>
     <input id="tplq" type="search" placeholder="検索" autocomplete="off" aria-label="定型文を検索">
   </div>
   <div class="sheetbody" id="tpllist"></div>
 </dialog>
 
-<script src="js/core.js?v=15"></script>
-<script src="js/templates.js?v=15"></script>
-<script src="js/app.js?v=15"></script>
+<script src="js/core.js?v=16"></script>
+<script src="js/templates.js?v=16"></script>
+<script src="js/app.js?v=16"></script>
 </body>
 </html>

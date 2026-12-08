@@ -30,6 +30,7 @@
 html{font:17px/1.47 -apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Segoe UI","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif;-webkit-text-size-adjust:100%}
 @supports (font:-apple-system-body) and (-webkit-touch-callout:none){html{font:-apple-system-body}}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}  /* 隠す指定を、表示の指定より常に優先する */
 body{margin:0;background:var(--bg);color:var(--label);line-height:1.47;-webkit-font-smoothing:antialiased;overflow-x:clip;
   /* 背景は画面端まで、中身はセーフエリアの内側 */
   padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(var(--tabh) + env(safe-area-inset-bottom) + 28px) env(safe-area-inset-left)}
@@ -161,3 +162,8 @@ code{overflow-wrap:anywhere;font-size:.82rem}
 .tplgrp button+button{border-top:.5px solid var(--sep)}
 .tplgrp button:active{background:var(--fill2);opacity:1}
 .tplempty{color:var(--label2);text-align:center;margin:28px 0}
+.sheethead .back{position:absolute;left:-8px;right:auto;gap:0;font-weight:400}
+.sheethead .back .ic{width:1.3em;height:1.3em;stroke-width:2.2;margin-right:-2px}
+.tplgrp .tplcat{display:flex;align-items:center;gap:10px}
+.tplcat .n{margin-left:auto;color:var(--label2);font-size:.882rem}
+.tplcat .chev{width:1rem;height:1rem}

@@ -331,34 +331,55 @@ sheetGestures(sheet, $("ppgrab"));
 // ---- 定型文(表の文) ----
 const tpl = $("tplsheet");
 sheetGestures(tpl, $("tplgrab"));
-const ALL_TPL = TEMPLATES.flatMap((c) => c.items);
-const recentTpl = { get() { try { return JSON.parse(localStorage.getItem("lucid02-tplrecent") || "[]"); } catch (e) { return []; } },
-  add(t) { try { const r = [t, ...this.get().filter((x) => x !== t)].slice(0, 15); localStorage.setItem("lucid02-tplrecent", JSON.stringify(r)); } catch (e) {} } };
-const useTpl = (t) => { $("htcover").value = t; recentTpl.add(t); haptic("tick"); if (tpl.open) tpl.close(); htSay(""); };
-function renderTpl(q) {
-  const list = $("tpllist"); list.textContent = "";
-  const key = (q || "").trim();
-  let shown = 0;
-  for (const c of TEMPLATES) {
-    const items = key ? c.items.filter((t) => t.includes(key)) : c.items;
-    if (!items.length) continue;
-    const h = document.createElement("div"); h.className = "tplsec"; h.textContent = c.cat;
+// 2段階: 1段目はジャンル一覧、タップでそのジャンルの文の一覧へ。検索中だけ全ジャンルから探す
+let tplCat = null;
+const CHEV = '<svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg>';
+const useTpl = (t) => { $("htcover").value = t; haptic("tick"); tpl.close(); htSay(""); };
+const tplItem = (t) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.addEventListener("click", () => useTpl(t)); return b; };
+function renderTpl() {
+  const list = $("tpllist"), q = $("tplq").value.trim();
+  list.textContent = "";
+  $("tplback").hidden = tplCat === null;
+  $("tplq").hidden = tplCat !== null;
+  $("tplsheet-h").textContent = tplCat === null ? "定型文" : TEMPLATES[tplCat].cat;
+  if (tplCat !== null) {
+    const g = document.createElement("div"); g.className = "tplgrp mt";
+    for (const t of TEMPLATES[tplCat].items) g.append(tplItem(t));
+    list.append(g);
+  } else if (q) {
+    let shown = 0;
+    for (const c of TEMPLATES) {
+      const items = c.items.filter((t) => t.includes(q));
+      if (!items.length) continue;
+      const h = document.createElement("div"); h.className = "tplsec"; h.textContent = c.cat;
+      const g = document.createElement("div"); g.className = "tplgrp";
+      for (const t of items) { g.append(tplItem(t)); shown++; }
+      list.append(h, g);
+    }
+    if (!shown) { const p = document.createElement("p"); p.className = "tplempty"; p.textContent = "見つかりませんでした"; list.append(p); }
+  } else {
     const g = document.createElement("div"); g.className = "tplgrp";
-    for (const t of items) { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.addEventListener("click", () => useTpl(t)); g.append(b); shown++; }
-    list.append(h, g);
+    TEMPLATES.forEach((c, i) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "tplcat";
+      const name = document.createElement("span"); name.textContent = c.cat;
+      const n = document.createElement("span"); n.className = "n"; n.textContent = c.items.length;
+      b.append(name, n); b.insertAdjacentHTML("beforeend", CHEV);
+      b.addEventListener("click", () => { tplCat = i; renderTpl(); $("tpllist").parentElement.scrollTop = 0; tpl.scrollTop = 0; });
+      g.append(b);
+    });
+    list.append(g);
   }
-  if (!shown) { const p = document.createElement("p"); p.className = "tplempty"; p.textContent = "見つかりませんでした"; list.append(p); }
 }
-$("tplopen").addEventListener("click", () => { $("tplq").value = ""; renderTpl(""); tpl.style.transform = ""; tpl.showModal(); $("tpllist").scrollTop = 0; });
+const tplBack = () => { if (tplCat === null) return; tplCat = null; renderTpl(); tpl.scrollTop = 0; };
+$("tplopen").addEventListener("click", () => { tplCat = null; $("tplq").value = ""; renderTpl(); tpl.style.transform = ""; tpl.showModal(); tpl.scrollTop = 0; });
 $("tpldone").addEventListener("click", () => tpl.close());
-$("tplq").addEventListener("input", () => renderTpl($("tplq").value));
-// おまかせ: 最近使った15個を避けてランダムに選ぶ(同じ文が続いて目立つのを防ぐ)
-$("tplrand").addEventListener("click", () => {
-  const recent = new Set(recentTpl.get());
-  const pool = ALL_TPL.filter((t) => !recent.has(t) && t !== $("htcover").value);
-  const src = pool.length ? pool : ALL_TPL;
-  useTpl(src[crypto.getRandomValues(new Uint32Array(1))[0] % src.length]);
-});
+$("tplback").addEventListener("click", tplBack);
+$("tplq").addEventListener("input", renderTpl);
+// 左端から右へなぞると1段戻る
+{ let x0 = null, y0 = 0;
+  tpl.addEventListener("pointerdown", (e) => { const r = tpl.getBoundingClientRect(); x0 = (tplCat !== null && e.clientX - r.left < 28) ? e.clientX : null; y0 = e.clientY; });
+  tpl.addEventListener("pointerup", (e) => { if (x0 !== null && e.clientX - x0 > 60 && Math.abs(e.clientY - y0) < 50) tplBack(); x0 = null; });
+  tpl.addEventListener("pointercancel", () => { x0 = null; }); }
 // ---- 画像の通数(セグメント) ----
 for (const b of $("sizeseg").querySelectorAll("button")) b.addEventListener("click", () => {
   for (const x of $("sizeseg").querySelectorAll("button")) x.setAttribute("aria-checked", String(x === b));
