@@ -9,13 +9,14 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,"Hiragino Sans","Segoe UI","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
 .wrap{max-width:760px;margin:0 auto;padding:clamp(20px,4vw,48px) max(5vw,16px) 64px}
-h1{font-weight:800;font-size:clamp(32px,6vw,46px);line-height:1.05;margin:0 0 6px;letter-spacing:-.01em}
-.lead{color:var(--soft);margin:0 0 24px;max-width:60ch}
+h1{font-weight:800;font-size:clamp(26px,5vw,34px);line-height:1.05;margin:0 0 4px;letter-spacing:-.01em}
+.lead{color:var(--soft);margin:0 0 16px;max-width:60ch;font-size:14px}
 .panel{background:var(--sea);border-radius:14px;padding:18px;margin-bottom:18px}
 .panel h2{font-size:17px;font-weight:800;margin:0 0 10px}
 label{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
 input,textarea{width:100%;font:16px/1.5 inherit;color:var(--ink);background:var(--field);border:1.5px solid var(--line);border-radius:10px;padding:11px 12px}
-textarea{min-height:150px;resize:vertical;font-family:inherit}
+textarea{min-height:110px;resize:vertical;font-family:inherit}
+textarea.sm{min-height:84px}
 textarea.out{min-height:120px;word-break:break-all}
 input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
@@ -31,9 +32,22 @@ button:disabled{opacity:.5;cursor:wait}
 .msg.bad{color:var(--bad)}.msg.ok{color:var(--ok)}
 .chk{display:flex;gap:10px;align-items:center;font-weight:400;font-size:14px;margin-top:10px;min-height:44px}.chk input{width:22px;height:22px;flex:none}
 .warn{font-size:14px;color:var(--bad);margin-top:6px}
-details{border-top:1.5px solid var(--line);padding-top:14px;margin-top:8px}
-summary{font-weight:800;cursor:pointer;min-height:44px;display:flex;align-items:center}
-details p,details li{color:var(--soft);font-size:15px;max-width:66ch}
+.pp{padding:4px 18px}.pp[open]{padding-bottom:18px}
+.pp summary{font-weight:700;font-size:15px;cursor:pointer;min-height:48px;display:flex;align-items:center;gap:8px;list-style:none}
+.pp summary::-webkit-details-marker{display:none}
+.pp summary::after{content:"変更";margin-left:auto;flex:none;white-space:nowrap;font-size:13px;font-weight:600;color:var(--soft)}
+.pps{display:flex;flex-direction:column;padding:8px 0}.ppfp{font-size:12px;font-weight:400;color:var(--soft)}
+.pp[open] summary::after{content:"閉じる"}
+.pp summary.set{color:var(--ok)}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--sea);padding:4px;border-radius:12px;margin:0 0 12px}
+.tabs button{border:0;min-height:42px;font-size:14px;padding:0 6px;border-radius:9px;background:transparent;color:var(--soft)}
+.tabs button[aria-selected=true]{background:var(--field);color:var(--ink);font-weight:800;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.row.big{align-items:stretch}
+.row.big>*{flex:1 1 0;min-height:52px;font-size:16px;white-space:nowrap;padding:0 10px}
+.wide{flex:1 1 100%;min-height:50px}
+.mt10{margin-top:10px}
+.sizerow{margin-top:6px;gap:10px}.inl{display:inline;margin:0;font-weight:400;font-size:13px;color:var(--soft)}
+.sizerow select{min-height:40px;font-size:14px}
 code{overflow-wrap:anywhere;font-size:14px}
 @media (prefers-reduced-motion:no-preference){.stamp{transition:all .2s ease}}
 @media(max-width:600px){.row button{flex:1 1 auto}}

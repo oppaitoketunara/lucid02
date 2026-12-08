@@ -19,12 +19,14 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>LUCID-02</h1>
-  <p class="lead">貼り付けて押すだけ。普通の文章なら暗号化、<code>L2:</code> や <code>L1:</code> で始まる文なら復号します。文章もパスフレーズも、この端末の外には送りません。</p>
+  <header class="top">
+    <h1>LUCID</h1>
+    <p class="lead">二人で決めたパスフレーズで、文章も画像も暗号化。この端末の外には何も送りません。</p>
+  </header>
 
-  <section class="panel" aria-labelledby="pp-h">
-    <h2 id="pp-h">パスフレーズ</h2>
-    <label for="pp">二人で同じものを入れる(Teamsには書かない)</label>
+  <details id="ppbox" class="panel pp" open>
+    <summary><span class="pps"><span id="ppsum">パスフレーズを設定する</span><span id="ppfp" class="ppfp"></span></span></summary>
+    <label for="pp" class="mt10">二人で同じものを入れる(Teamsには書かない)</label>
     <div class="row r0">
       <input id="pp" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例:xxxx-xxxx-xxxx-xxxx-xxxx-xxxx">
       <button id="show" type="button" aria-pressed="false">表示</button>
@@ -33,23 +35,31 @@
     <label class="chk"><input type="checkbox" id="remember"> この端末に記憶する(自分専用のスマホだけで)</label>
     <div id="ppwarn" class="warn" hidden>短すぎます。12文字以上、できれば「新しく生成」で作ったものを使ってください。</div>
     <div class="fp" id="fp">照合コード:パスフレーズを入れると表示されます</div>
-  </section>
+  </details>
 
-  <section class="panel" aria-labelledby="cv-h">
-    <h2 id="cv-h">変換</h2>
-    <label for="in">入力</label>
-    <textarea id="in" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="送りたい文章・画像、または受け取った暗号文を貼り付け(画像の暗号文が何通かある時は全部続けて貼る)"></textarea>
+  <div class="tabs" role="tablist" aria-label="機能">
+    <button type="button" role="tab" id="tab-cv" aria-controls="cv" aria-selected="true">変換</button>
+    <button type="button" role="tab" id="tab-ht" aria-controls="ht" aria-selected="false">文章に隠す</button>
+    <button type="button" role="tab" id="tab-st" aria-controls="st" aria-selected="false">画像に隠す</button>
+  </div>
+
+  <section class="panel" id="cv" role="tabpanel" aria-labelledby="tab-cv">
+    <div class="row r0 big">
+      <button id="pastego" class="main" type="button">貼り付けて変換</button>
+      <label for="pick" class="btnlike">画像を選ぶ</label>
+      <input type="file" id="pick" accept="image/*" class="vh">
+    </div>
+    <label for="in" class="mt10">入力</label>
+    <textarea id="in" class="in" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="送りたい文章、または届いた暗号文を貼る。画像の暗号文が何通かある時は全部続けて貼る"></textarea>
     <div class="row">
       <span id="stamp" class="stamp">暗号化します</span>
       <span class="grow"></span>
       <button id="clear" type="button">クリア</button>
       <button id="go" class="main" type="button">変換</button>
     </div>
-    <div class="row imgrow">
-      <button id="pasteimg" type="button">画像を貼り付け</button>
-      <label for="pick" class="btnlike">画像を選ぶ</label>
-      <input type="file" id="pick" accept="image/*" class="vh">
-      <select id="size" aria-label="画像の大きさ">
+    <div class="row sizerow">
+      <label for="size" class="inl">画像を送る時の大きさ</label>
+      <select id="size">
         <option value="1">小さめ・1通</option>
         <option value="3" selected>ふつう・最大3通</option>
         <option value="6">きれい・最大6通</option>
@@ -57,29 +67,43 @@
       </select>
     </div>
     <div id="msg" class="msg" role="status" aria-live="polite"></div>
-    <label for="out" class="mt6">結果</label>
-    <textarea id="out" class="out" readonly autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="ここに結果が出ます"></textarea>
-    <div class="row"><button id="copy" type="button">結果をコピー</button></div>
-    <div id="parts" class="parts" hidden></div>
-    <figure id="imgbox" class="imgbox" hidden>
-      <img id="img" alt="">
-      <figcaption><span id="imginfo"></span> <a id="save" class="btnlike" download>画像を保存</a></figcaption>
-    </figure>
+    <div id="resbox" hidden>
+      <label for="out" class="mt6">結果</label>
+      <textarea id="out" class="out" readonly autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+      <div class="row"><button id="copy" class="main wide" type="button">結果をコピー</button></div>
+      <div id="parts" class="parts" hidden></div>
+      <figure id="imgbox" class="imgbox" hidden>
+        <img id="img" alt="">
+        <figcaption><span id="imginfo"></span> <a id="save" class="btnlike" download>画像を保存</a></figcaption>
+      </figure>
+    </div>
   </section>
 
-  <section class="panel" aria-labelledby="st-h">
-    <h2 id="st-h">画像に隠して送る</h2>
-    <p class="note">表の画像(誰が見ても普通の写真)の中に、裏の画像(本当に送りたいもの)を隠した1枚のファイルを作ります。LINE・Teamsの<b>ファイル送信</b>で送ってください。写真として送ると圧縮されて壊れます。</p>
-    <div class="row imgrow">
+  <section class="panel" id="ht" role="tabpanel" aria-labelledby="tab-ht" hidden>
+    <p class="note">普通のメッセージの中に、裏の文章を見えない文字で隠します。できた文はそのままLINEやTeamsに貼れます。末尾の「。」が隠しありの目印です。</p>
+    <label for="htcover">① 表の文章(相手にも見える)</label>
+    <textarea id="htcover" class="sm" placeholder="例:了解、あとで連絡するね"></textarea>
+    <label for="htsecret" class="mt10">② 裏の文章(隠したい中身)</label>
+    <textarea id="htsecret" class="sm" placeholder="隠したい文章"></textarea>
+    <div class="row"><button id="htmake" class="main wide" type="button">作る</button></div>
+    <div id="htmsg" class="msg" role="status" aria-live="polite"></div>
+    <div id="htres" hidden>
+      <label for="htout" class="mt6">送る文(見た目は表の文章と同じ)</label>
+      <textarea id="htout" class="out sm" readonly></textarea>
+      <div class="row"><button id="htcopy" class="main wide" type="button">コピー</button></div>
+    </div>
+    <p class="note">受け取った時は「変換」タブで「貼り付けて変換」を押せば裏が出ます。</p>
+  </section>
+
+  <section class="panel" id="st" role="tabpanel" aria-labelledby="tab-st" hidden>
+    <p class="note">表の写真の中に、裏の画像を隠した1枚のファイルを作ります。LINE・Teamsでは<b>ファイル送信</b>で送ってください(写真として送ると壊れます)。</p>
+    <div class="row r0 big">
       <label for="cover" class="btnlike">① 表の画像を選ぶ</label>
       <input type="file" id="cover" accept="image/*" class="vh">
-      <span id="coverinfo" class="note"></span>
-    </div>
-    <div class="row imgrow">
       <label for="secret" class="btnlike">② 裏の画像を選ぶ</label>
       <input type="file" id="secret" accept="image/*" class="vh">
-      <span id="secretinfo" class="note"></span>
     </div>
+    <p class="note"><span id="coverinfo"></span><span id="secretinfo"></span></p>
     <div id="stmsg" class="msg" role="status" aria-live="polite"></div>
     <figure id="stbox" class="imgbox" hidden>
       <img id="stimg" alt="表の画像のプレビュー">
@@ -89,24 +113,8 @@
       <button id="stshare" class="main" type="button">送る(ファイルで共有)</button>
       <a id="stsave" class="btnlike" download>保存</a>
     </div>
-    <p class="note">受け取った人は、ファイルを保存して、このLUCIDの「画像を選ぶ」で開けば裏の画像が出ます(同じパスフレーズが必要)。</p>
+    <p class="note">受け取った時は「変換」タブの「画像を選ぶ」でそのファイルを開けば裏が出ます。</p>
   </section>
-
-  <section class="panel" aria-labelledby="ht-h">
-    <h2 id="ht-h">文章に隠して送る(お試し)</h2>
-    <p class="note">表の文章(普通のメッセージ)の中に、裏の文章を見えない文字で隠します。できた文をそのままLINEやTeamsに貼って送れます(ファイルにしなくていい)。ただし送受信で見えない文字が消えると裏は取り出せません。まず短い文で往復できるか試してください。</p>
-    <label for="htcover">① 表の文章(相手にも見える)</label>
-    <textarea id="htcover" placeholder="例:了解、あとで連絡するね"></textarea>
-    <label for="htsecret" class="mt6">② 裏の文章(隠したい中身)</label>
-    <textarea id="htsecret" placeholder="隠したい文章"></textarea>
-    <div class="row"><span class="grow"></span><button id="htmake" class="main" type="button">作る</button></div>
-    <div id="htmsg" class="msg" role="status" aria-live="polite"></div>
-    <label for="htout" class="mt6">送る文(これをコピーして貼る)</label>
-    <textarea id="htout" class="out" readonly placeholder="ここに、見た目は表の文章と同じ送信用の文が出ます"></textarea>
-    <div class="row"><button id="htcopy" type="button">コピー</button></div>
-    <p class="note">できた文は末尾に「。」が付きます。これが隠しありの目印で、「。」が無い文は取り出しません。受け取った人は、届いた文を入力欄に貼って「変換」を押すと裏の文章が出ます(同じパスフレーズが必要)。</p>
-  </section>
-
 </div>
 <div id="diag" class="wrap diag"></div>
 <script src="js/core.js"></script>
