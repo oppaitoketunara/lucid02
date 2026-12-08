@@ -253,10 +253,16 @@ function stripVS(text) {
   return out;
 }
 
-function textHasHidden(text) {
+const TEXT_MARK = "。"; // 隠し文の目印。見える文の末尾に付ける
+// 見えない文字を除いた本文が「。」で終わるか
+const textHasMark = (text) => stripVS(text).replace(/\s+$/, "").endsWith(TEXT_MARK);
+// 隠し文の中身(目印は見ない)が入っているか
+function textHasPayload(text) {
   const u = collectVSBytes(text);
   return u.length >= TEXT_MAGIC.length && findMagic(u) >= 0;
 }
+// 取り出しの対象: 中身があり、かつ末尾に目印があるものだけ
+const textHasHidden = (text) => textHasPayload(text) && textHasMark(text);
 
 async function textEmbed(coverText, secretText, pass) {
   const sealed = await l2Seal(ENC.encode(secretText), pass);
@@ -265,10 +271,13 @@ async function textEmbed(coverText, secretText, pass) {
   payload.set(sealed, TEXT_MAGIC.length);
   let hidden = "";
   for (const b of payload) hidden += byteToVS(b);
-  return coverText + hidden;
+  let packed = coverText + hidden;
+  if (!textHasMark(packed)) packed += TEXT_MARK;
+  return packed;
 }
 
 async function textExtract(text, pass) {
+  if (!textHasMark(text)) throw new Error("末尾に「。」がないため取り出しません");
   const u = collectVSBytes(text);
   const at = findMagic(u);
   if (at < 0) throw new Error("隠し文章が見つかりません(送受信の途中で消えた可能性があります)");

@@ -53,6 +53,7 @@ const run = async () => {
       return;
     }
     if (m === "enc") {
+      if (textHasPayload(text)) { say("隠し文章が入っていますが、末尾の「。」が無いため取り出しません。送られてきた文に「。」が残っているか確認してください", "bad"); return; }
       r = await l2Encrypt(text, pp.value);
       if ((await l2Decrypt(r, pp.value)) !== text) throw new Error("検証に失敗しました。もう一度試してください");
       say("暗号化しました(原文との一致を確認済み)", "ok");
