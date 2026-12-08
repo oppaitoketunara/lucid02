@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const pp = $("pp"), inp = $("in"), out = $("out"), msg = $("msg"), stamp = $("stamp"), go = $("go");
 const say = (t, cls) => { msg.textContent = t; msg.className = "msg" + (cls ? " " + cls : ""); };
 const mode = () => {
-  if (/l2p:[A-Za-z0-9_-]{4}\.\d/i.test(inp.value.replace(/[\s\u200b-\u200d\ufeff]+/g, ""))) return "img";
+  if (isImageCipher(inp.value)) return "img";
   const m = /^[\s\u200b-\u200d\ufeff]*[lL]([12]):/.exec(inp.value); return m ? "l" + m[1] : "enc";
 };
 const paintMode = () => {
@@ -92,26 +92,57 @@ function loadImg(file) {
     im.src = u;
   });
 }
-const toJpeg = (cv, q) => new Promise((ok, ng) => cv.toBlob((b) => b ? ok(b) : ng(new Error("画像の変換に失敗しました")), "image/jpeg", q));
-// 予算(バイト)に収まるまで、大きさと画質を下げながらJPEGにする。位置情報などのメタデータはここで消える
+// 書き出し形式: WebP が作れるブラウザなら WebP(同じ容量でJPEGよりきれい)、作れなければ JPEG
+let outType = null;
+async function pickType() {
+  if (outType) return outType;
+  const c = document.createElement("canvas"); c.width = c.height = 8;
+  const b = await new Promise((ok) => c.toBlob(ok, "image/webp", 0.8));
+  return (outType = b && b.type === "image/webp" ? "image/webp" : "image/jpeg");
+}
+const encode = (cv, type, q) => new Promise((ok, ng) => cv.toBlob((b) => b ? ok(b) : ng(new Error("画像の変換に失敗しました")), type, q));
+// 大きく縮める時は、半分ずつ縮めた画像(ピラミッド)から描いて、ギザギザ(エイリアス)を防ぐ
+function pyramid(im) {
+  const lv = [{ src: im, w: im.naturalWidth, h: im.naturalHeight }];
+  while (lv[lv.length - 1].w > 600) {
+    const p = lv[lv.length - 1], c = document.createElement("canvas");
+    c.width = Math.round(p.w / 2); c.height = Math.round(p.h / 2);
+    const x = c.getContext("2d"); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
+    x.drawImage(p.src, 0, 0, c.width, c.height); lv.push({ src: c, w: c.width, h: c.height });
+  }
+  return lv;
+}
+function resized(lv, w, h) {
+  let p = lv[0];
+  for (const l of lv) if (l.w >= w && l.h >= h) p = l;
+  const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  const cx = cv.getContext("2d"); cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = "high";
+  cx.fillStyle = "#fff"; cx.fillRect(0, 0, w, h); cx.drawImage(p.src, 0, 0, w, h);
+  return cv;
+}
+// 予算(バイト)に収まる中で一番大きく、ただし画質は一定以上を保つ(低画質のブロックノイズより、少し小さい方が見やすい)。
+// 位置情報などのメタデータはここで消える
 async function compressToBudget(file, budget) {
   const im = await loadImg(file);
   const W = im.naturalWidth, H = im.naturalHeight, side = Math.max(W, H);
   if (!side) throw new Error("画像の大きさが読み取れません");
-  const dims = [1600, 1280, 1080, 960, 840, 720, 640, 560, 480, 400, 340, 280, 220, 160].filter((d) => d < side);
-  dims.unshift(Math.min(side, 1600));
-  const cv = document.createElement("canvas"), cx = cv.getContext("2d");
-  for (const d of [...new Set(dims)]) {
-    const sc = d / side;
-    cv.width = Math.max(1, Math.round(W * sc)); cv.height = Math.max(1, Math.round(H * sc));
-    cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height);
-    cx.drawImage(im, 0, 0, cv.width, cv.height);
-    for (const q of [0.82, 0.7, 0.6, 0.5, 0.42, 0.35]) {
-      const b = await toJpeg(cv, q);
-      if (b.size <= budget) return { bytes: new Uint8Array(await b.arrayBuffer()), w: cv.width, h: cv.height };
+  const type = await pickType();
+  const qs = type === "image/webp" ? [0.82, 0.74, 0.66] : [0.86, 0.78, 0.7, 0.64];
+  const lv = pyramid(im);
+  let d = Math.min(side, 2048);
+  for (let tries = 0; tries < 14 && d >= 120; tries++) {
+    const w = Math.max(1, Math.round((W * d) / side)), h = Math.max(1, Math.round((H * d) / side));
+    const cv = resized(lv, w, h);
+    let last = null;
+    for (const q of qs) {
+      const b = await encode(cv, type, q);
+      if (b.size <= budget) return { bytes: new Uint8Array(await b.arrayBuffer()), w, h, mime: type };
+      last = b;
     }
+    // 一番低い画質でも大きすぎた時は、容量の比から次に試す大きさを見積もる
+    d = Math.floor(d * Math.min(0.92, Math.sqrt(budget / last.size) * 0.97));
   }
-  throw new Error("この通数には収まりませんでした。大きさを上げて試してください");
+  throw new Error("この通数には収まりませんでした。通数を増やして試してください");
 }
 function renderParts(parts) {
   const box = $("parts"); box.textContent = "";
@@ -161,8 +192,8 @@ async function encryptImage(file) {
     if (file.type === "image/gif" && file.size <= imageBudget(maxParts, "image/gif")) {
       bytes = new Uint8Array(await file.arrayBuffer()); mime = "image/gif"; note = "GIFは動くまま";
     } else {
-      const r = await compressToBudget(file, imageBudget(maxParts, "image/jpeg"));
-      bytes = r.bytes; mime = "image/jpeg"; note = r.w + "×" + r.h;
+      const r = await compressToBudget(file, imageBudget(maxParts, "image/webp"));
+      bytes = r.bytes; mime = r.mime; note = r.w + "×" + r.h;
       if (file.type === "image/gif") note += "・GIFが大きいので静止画にしました";
     }
     say("暗号化中…");

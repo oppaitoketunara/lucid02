@@ -92,12 +92,18 @@ function l1Decrypt(cipher) {
   }
 }
 
-// ---- 画像(L2P) ----
-// 形式: 「L2P:」+ メッセージID(4文字) + "." + 何通目 + "." + 全部で何通 + "." + 暗号文全体の文字数 + "." + 暗号文の断片
+// ---- 画像 ----
 // 暗号の中身: "LIMG" + MIMEの長さ(1バイト) + MIME + 画像のバイト列
-const L2P_PREFIX = "L2P:";
-const L2P_MIMES = ["image/jpeg", "image/gif", "image/png", "image/webp"];
+// 送る形式(L2K): 「L2K:」+ ID(4文字) + "." + 何通目 + "." + 全通数 + "." + 封をしたデータのバイト数 + "." + 漢字の断片
+//   漢字1文字に14ビットを詰める(U+4E00〜U+8DFF の16384字。Unicode 1.1 からある統合漢字だけで、正規化で変わらない)。
+//   英数字(Base64)の約2.3倍の情報を1文字に入れられるので、同じ文字数でより大きい画像を送れる。
+// 旧形式(L2P): Base64 で 7,900 字ずつ。受け取りだけ対応。
+const L2K_PREFIX = "L2K:";
+const L2K_PART_CHARS = 7000;
 const L2P_PART_CHARS = 7900;
+const IMG_MIMES = ["image/jpeg", "image/gif", "image/png", "image/webp"];
+const KANJI0 = 0x4e00;
+const INVISIBLE = /[\s\u200b-\u200d\u2060\ufeff]+/g;
 
 function packImage(mime, bytes) {
   const m = ENC.encode(mime);
@@ -112,42 +118,75 @@ function packImage(mime, bytes) {
 function unpackImage(b) {
   if (b.length < 6 || DEC.decode(b.slice(0, 4)) !== "LIMG") throw new Error("画像の暗号文ではありません");
   const mime = DEC.decode(b.slice(5, 5 + b[4]));
-  if (!L2P_MIMES.includes(mime)) throw new Error("対応していない画像形式です");
+  if (!IMG_MIMES.includes(mime)) throw new Error("対応していない画像形式です");
   return { mime, bytes: b.slice(5 + b[4]) };
 }
 
+function kanjiEncode(bytes) {
+  let out = "", acc = 0, bits = 0;
+  for (const b of bytes) {
+    acc = (acc << 8) | b; bits += 8;
+    while (bits >= 14) { bits -= 14; out += String.fromCharCode(KANJI0 + ((acc >> bits) & 0x3fff)); }
+    acc &= (1 << bits) - 1;
+  }
+  if (bits > 0) out += String.fromCharCode(KANJI0 + ((acc << (14 - bits)) & 0x3fff));
+  return out;
+}
+
+function kanjiDecode(str, nbytes) {
+  const out = new Uint8Array(nbytes);
+  let acc = 0, bits = 0, o = 0;
+  for (let i = 0; i < str.length && o < nbytes; i++) {
+    const v = str.charCodeAt(i) - KANJI0;
+    if (v < 0 || v > 0x3fff) throw new Error("暗号文に関係ない文字が混ざっています");
+    acc = ((acc << 14) | v) & 0x3fffff; bits += 14;
+    while (bits >= 8 && o < nbytes) { bits -= 8; out[o++] = (acc >> bits) & 0xff; }
+  }
+  if (o < nbytes) throw new Error("暗号文が途中で切れています");
+  return out;
+}
+
+const kanjiChars = (nbytes) => Math.ceil((nbytes * 8) / 14);
 function imageOverhead(mime) { return 28 + 16 + 5 + ENC.encode(mime).length; }
-function imageBudget(parts, mime) { return Math.floor((parts * L2P_PART_CHARS * 6) / 8) - imageOverhead(mime) - 8; }
+function imageBudget(parts, mime) { return Math.floor((parts * L2K_PART_CHARS * 14) / 8) - imageOverhead(mime) - 8; }
 
 async function imgEncryptParts(bytes, mime, pass) {
-  const body = b64u(await l2Seal(packImage(mime, bytes), pass));
+  const sealed = await l2Seal(packImage(mime, bytes), pass);
+  const body = kanjiEncode(sealed);
   const id = b64u(crypto.getRandomValues(new Uint8Array(3)));
-  const n = Math.ceil(body.length / L2P_PART_CHARS);
+  const n = Math.ceil(body.length / L2K_PART_CHARS);
   const parts = [];
-  for (let i = 0; i < n; i++) parts.push(L2P_PREFIX + id + "." + (i + 1) + "." + n + "." + body.length + "." + body.slice(i * L2P_PART_CHARS, (i + 1) * L2P_PART_CHARS));
+  for (let i = 0; i < n; i++) parts.push(L2K_PREFIX + id + "." + (i + 1) + "." + n + "." + sealed.length + "." + body.slice(i * L2K_PART_CHARS, (i + 1) * L2K_PART_CHARS));
   return parts;
 }
 
+const isImageCipher = (text) => /l2[kp]:[A-Za-z0-9_-]{4}\.\d/i.test(text.replace(INVISIBLE, ""));
+
 // 入力欄に貼られた断片を集める。足りなければ missing に入る
 function collectImageParts(text) {
-  const t = text.replace(/[\s​-‍﻿]+/g, "");
+  const t = text.replace(INVISIBLE, "");
+  const kind = /l2k:/i.test(t) ? "k" : "p";
+  const partChars = kind === "k" ? L2K_PART_CHARS : L2P_PART_CHARS;
+  const bodyRe = kind === "k" ? "[\\u4e00-\\u8dff]+" : "[A-Za-z0-9_-]+";
+  const re = new RegExp("^([A-Za-z0-9_-]{4})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,8})\\.(" + bodyRe + ")");
   let id = null, n = 0, total = 0;
   const got = new Map();
-  // 「L2P:」で区切ってから1通ずつ読む(本文に「:」は含まれないので、区切りが本文の中に来ることはない)
-  for (const seg of t.split(/l2p:/i).slice(1)) {
-    const m = /^([A-Za-z0-9_-]{4})\.(\d{1,3})\.(\d{1,3})\.(\d{1,8})\.([A-Za-z0-9_-]+)/.exec(seg);
+  // 「L2K:」(旧形式は「L2P:」)で区切ってから1通ずつ読む
+  for (const seg of t.split(kind === "k" ? /l2k:/i : /l2p:/i).slice(1)) {
+    const m = re.exec(seg);
     if (!m) continue;
     if (id === null) { id = m[1]; n = +m[3]; total = +m[4]; }
     if (m[1] !== id || +m[3] !== n || +m[4] !== total) continue;
     const k = +m[2];
-    // 断片の正しい長さは決まっているので、後ろに付いた余計な文字(時刻など)は切り捨てる
-    const len = k < n ? L2P_PART_CHARS : total - (n - 1) * L2P_PART_CHARS;
+    const all = kind === "k" ? kanjiChars(total) : total;
+    // 断片の正しい長さは決まっているので、後ろに付いた余計な文字(時刻・「既読」など)は切り捨てる
+    const len = k < n ? partChars : all - (n - 1) * partChars;
     if (k >= 1 && k <= n && m[5].length >= len) got.set(k, m[5].slice(0, len));
   }
   if (id === null || n < 1 || total < 1) throw new Error("画像の暗号文の形式が正しくありません");
   const missing = [];
   for (let k = 1; k <= n; k++) if (!got.has(k)) missing.push(k);
-  return { id, n, got, missing };
+  return { kind, id, n, total, got, missing };
 }
 
 async function imgDecryptParts(text, pass) {
@@ -155,7 +194,8 @@ async function imgDecryptParts(text, pass) {
   if (c.missing.length) return { incomplete: true, n: c.n, have: c.n - c.missing.length, missing: c.missing };
   let body = "";
   for (let k = 1; k <= c.n; k++) body += c.got.get(k);
-  return unpackImage(await l2Open(unb64u(body), pass));
+  const raw = c.kind === "k" ? kanjiDecode(body, c.total) : unb64u(body);
+  return unpackImage(await l2Open(raw, pass));
 }
 
 async function fingerprint(pass) {
