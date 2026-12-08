@@ -317,13 +317,48 @@ for (const t of TABS) $("tab-" + t).addEventListener("click", () => { if ($(t).h
 $("ppopen").addEventListener("click", () => { openSheet(); if (!pp.value) pp.focus(); });
 $("ppdone").addEventListener("click", closeSheet);
 // 背景(シートの外)を押したら閉じる
-sheet.addEventListener("click", (e) => { const r = sheet.getBoundingClientRect(); if (e.clientY < r.top) closeSheet(); });
-// 上の取っ手を下に引いたら閉じる(入力は即時に反映されるので、閉じて失うものはない)
-{ let y0 = null, dy = 0; const g = $("ppgrab");
-  g.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) return; y0 = e.clientY; dy = 0; g.setPointerCapture(e.pointerId); sheet.style.transition = "none"; });
-  g.addEventListener("pointermove", (e) => { if (y0 === null) return; dy = Math.max(0, e.clientY - y0); sheet.style.transform = "translateY(" + dy + "px)"; });
-  const end = () => { if (y0 === null) return; y0 = null; sheet.style.transition = ""; if (dy > 90) closeSheet(); else sheet.style.transform = ""; };
-  g.addEventListener("pointerup", end); g.addEventListener("pointercancel", end); }
+// シート共通: 背景(シートの外)を押すか、上の取っ手を下に引くと閉じる(入力は即時に反映されるので、閉じて失うものはない)
+function sheetGestures(dlg, grab) {
+  dlg.addEventListener("click", (e) => { const r = dlg.getBoundingClientRect(); if (e.clientY < r.top) dlg.close(); });
+  let y0 = null, dy = 0;
+  grab.addEventListener("pointerdown", (e) => { if (e.target.closest("button,input")) return; y0 = e.clientY; dy = 0; grab.setPointerCapture(e.pointerId); dlg.style.transition = "none"; });
+  grab.addEventListener("pointermove", (e) => { if (y0 === null) return; dy = Math.max(0, e.clientY - y0); dlg.style.transform = "translateY(" + dy + "px)"; });
+  const end = () => { if (y0 === null) return; y0 = null; dlg.style.transition = ""; if (dy > 90) dlg.close(); else dlg.style.transform = ""; };
+  grab.addEventListener("pointerup", end); grab.addEventListener("pointercancel", end);
+}
+sheetGestures(sheet, $("ppgrab"));
+
+// ---- 定型文(表の文) ----
+const tpl = $("tplsheet");
+sheetGestures(tpl, $("tplgrab"));
+const ALL_TPL = TEMPLATES.flatMap((c) => c.items);
+const recentTpl = { get() { try { return JSON.parse(localStorage.getItem("lucid02-tplrecent") || "[]"); } catch (e) { return []; } },
+  add(t) { try { const r = [t, ...this.get().filter((x) => x !== t)].slice(0, 15); localStorage.setItem("lucid02-tplrecent", JSON.stringify(r)); } catch (e) {} } };
+const useTpl = (t) => { $("htcover").value = t; recentTpl.add(t); haptic("tick"); if (tpl.open) tpl.close(); htSay(""); };
+function renderTpl(q) {
+  const list = $("tpllist"); list.textContent = "";
+  const key = (q || "").trim();
+  let shown = 0;
+  for (const c of TEMPLATES) {
+    const items = key ? c.items.filter((t) => t.includes(key)) : c.items;
+    if (!items.length) continue;
+    const h = document.createElement("div"); h.className = "tplsec"; h.textContent = c.cat;
+    const g = document.createElement("div"); g.className = "tplgrp";
+    for (const t of items) { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.addEventListener("click", () => useTpl(t)); g.append(b); shown++; }
+    list.append(h, g);
+  }
+  if (!shown) { const p = document.createElement("p"); p.className = "tplempty"; p.textContent = "見つかりませんでした"; list.append(p); }
+}
+$("tplopen").addEventListener("click", () => { $("tplq").value = ""; renderTpl(""); tpl.style.transform = ""; tpl.showModal(); $("tpllist").scrollTop = 0; });
+$("tpldone").addEventListener("click", () => tpl.close());
+$("tplq").addEventListener("input", () => renderTpl($("tplq").value));
+// おまかせ: 最近使った15個を避けてランダムに選ぶ(同じ文が続いて目立つのを防ぐ)
+$("tplrand").addEventListener("click", () => {
+  const recent = new Set(recentTpl.get());
+  const pool = ALL_TPL.filter((t) => !recent.has(t) && t !== $("htcover").value);
+  const src = pool.length ? pool : ALL_TPL;
+  useTpl(src[crypto.getRandomValues(new Uint32Array(1))[0] % src.length]);
+});
 // ---- 画像の通数(セグメント) ----
 for (const b of $("sizeseg").querySelectorAll("button")) b.addEventListener("click", () => {
   for (const x of $("sizeseg").querySelectorAll("button")) x.setAttribute("aria-checked", String(x === b));

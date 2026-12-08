@@ -151,3 +151,13 @@ input[role=switch]:checked::before{transform:translateX(20px)}
 code{overflow-wrap:anywhere;font-size:.82rem}
 .diag{font-size:.65rem;color:var(--label3);overflow-wrap:anywhere;margin:8px 4px}
 @media (prefers-reduced-motion:reduce){*,::before{transition:none!important;animation-duration:1.5s!important}}
+
+/* 定型文の一覧(シートの中のグループ表示) */
+.sheet.tall{height:88vh}
+#tplq{margin:6px 0 8px;padding:9px 12px;font-size:1rem}
+.tplsec{font-size:.765rem;color:var(--label2);margin:16px 4px 6px}
+.tplgrp{background:var(--fill);border-radius:10px;overflow:hidden}
+.tplgrp button{display:block;width:100%;text-align:left;font-weight:400;border-radius:0;background:transparent;color:var(--label);padding:12px 14px;min-height:44px;line-height:1.35}
+.tplgrp button+button{border-top:.5px solid var(--sep)}
+.tplgrp button:active{background:var(--fill2);opacity:1}
+.tplempty{color:var(--label2);text-align:center;margin:28px 0}
