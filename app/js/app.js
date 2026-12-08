@@ -161,7 +161,7 @@ function renderParts(parts) {
 $("pick").addEventListener("change", (e) => {
   const file = e.target.files && e.target.files[0];
   e.target.value = "";
-  if (file) encryptImage(file);
+  if (file) handleImage(file);
 });
 // 入力欄に画像を貼り付け・ドロップした時は、文章ではなく画像として暗号化する
 const imageFrom = (dt) => {
@@ -170,19 +170,38 @@ const imageFrom = (dt) => {
   for (const it of dt.items || []) if (it.kind === "file" && it.type.startsWith("image/")) { const f = it.getAsFile(); if (f) return f; }
   return null;
 };
-inp.addEventListener("paste", (e) => { const f = imageFrom(e.clipboardData); if (f) { e.preventDefault(); encryptImage(f); } });
+inp.addEventListener("paste", (e) => { const f = imageFrom(e.clipboardData); if (f) { e.preventDefault(); handleImage(f); } });
 inp.addEventListener("dragover", (e) => { if (e.dataTransfer && [...(e.dataTransfer.items || [])].some((i) => i.kind === "file")) e.preventDefault(); });
-inp.addEventListener("drop", (e) => { const f = imageFrom(e.dataTransfer); if (f) { e.preventDefault(); encryptImage(f); } });
+inp.addEventListener("drop", (e) => { const f = imageFrom(e.dataTransfer); if (f) { e.preventDefault(); handleImage(f); } });
 $("pasteimg").addEventListener("click", async () => {
   if (!navigator.clipboard || !navigator.clipboard.read) { say("このブラウザでは、ボタンからの貼り付けができません。入力欄に直接貼るか「画像を選ぶ」を使ってください", "bad"); return; }
   try {
     for (const item of await navigator.clipboard.read()) {
       const t = item.types.find((x) => x.startsWith("image/"));
-      if (t) { await encryptImage(await item.getType(t)); return; }
+      if (t) { await handleImage(await item.getType(t)); return; }
     }
     say("コピーされた画像が見つかりません。先に画像をコピーしてください", "bad");
   } catch (err) { say("クリップボードを読めませんでした。入力欄に直接貼るか「画像を選ぶ」を使ってください", "bad"); }
 });
+// 画像を読み込んだ時: 裏に隠し画像があれば取り出す。無ければ今まで通り文章方式で暗号化する
+async function handleImage(file) {
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (hasHidden(bytes)) { await revealHidden(bytes); return; }
+  } catch (e) { /* 読めなければ通常処理へ */ }
+  encryptImage(file);
+}
+async function revealHidden(bytes) {
+  hideImage(); hideParts(); out.value = "";
+  if (!pp.value) { say("隠し画像が入っています。パスフレーズを入れてから、もう一度開いてください", "bad"); pp.focus(); return; }
+  say("隠し画像を取り出し中…");
+  try {
+    const r = await stegoExtract(bytes, pp.value);
+    if (!r) { say("隠し画像が見つかりませんでした", "bad"); return; }
+    showImage(r.mime, r.bytes, "隠されていた画像");
+    say("隠し画像を取り出しました。長押しか「画像を保存」で保存できます", "ok");
+  } catch (e) { say("取り出せません。パスフレーズが違うか、送信中に画像が圧縮された可能性があります(写真ではなくファイルで送ってもらってください)", "bad"); }
+}
 async function encryptImage(file) {
   if (!pp.value) { say("先にパスフレーズを入れてください", "bad"); pp.focus(); return; }
   const maxParts = +$("size").value;
@@ -205,6 +224,53 @@ async function encryptImage(file) {
     else { renderParts(parts); say("画像を" + parts.length + "通に分けて暗号化しました(一致を確認済み)。1通ずつコピーして送ってください", "ok"); }
   } catch (err) { say(err.message || "画像を処理できませんでした", "bad"); }
 }
+// ---- 画像に隠して送る ----
+let coverFile = null, secretFile = null, stBlob = null, stUrl = null, stName = null;
+const stSay = (t, cls) => { const d = $("stmsg"); d.textContent = t; d.className = "msg" + (cls ? " " + cls : ""); };
+// 表の画像を、普通の写真に見えるJPEGにする(トレーリングデータ方式のため表は必ずJPEG)
+async function compressPlain(file, maxSide, q) {
+  const im = await loadImg(file);
+  const W = im.naturalWidth, H = im.naturalHeight, side = Math.max(W, H);
+  if (!side) throw new Error("表の画像の大きさが読み取れません");
+  const lv = pyramid(im);
+  const d = Math.min(side, maxSide);
+  const w = Math.max(1, Math.round((W * d) / side)), h = Math.max(1, Math.round((H * d) / side));
+  const b = await encode(resized(lv, w, h), "image/jpeg", q);
+  return { bytes: new Uint8Array(await b.arrayBuffer()), w, h, mime: "image/jpeg" };
+}
+$("cover").addEventListener("change", (e) => { coverFile = e.target.files[0] || null; e.target.value = ""; $("coverinfo").textContent = coverFile ? coverFile.name : ""; buildHidden(); });
+$("secret").addEventListener("change", (e) => { secretFile = e.target.files[0] || null; e.target.value = ""; $("secretinfo").textContent = secretFile ? secretFile.name : ""; buildHidden(); });
+async function buildHidden() {
+  if (!coverFile || !secretFile) return;
+  if (!pp.value) { stSay("先にパスフレーズを入れてください", "bad"); pp.focus(); return; }
+  if (stUrl) { URL.revokeObjectURL(stUrl); stUrl = null; }
+  $("stbox").hidden = true; $("strow").hidden = true; stBlob = null; stSay("画像を準備中…");
+  try {
+    const cov = await compressPlain(coverFile, 1600, 0.82);
+    const sec = await compressToBudget(secretFile, 600 * 1024);
+    stSay("隠しています…");
+    const file = await stegoEmbed(cov.bytes, sec.mime, sec.bytes, pp.value);
+    const back = await stegoExtract(file, pp.value);
+    if (!back || back.bytes.length !== sec.bytes.length || back.bytes.some((v, i) => v !== sec.bytes[i])) throw new Error("検証に失敗しました。もう一度試してください");
+    stBlob = new Blob([file], { type: "image/jpeg" });
+    stName = "IMG_" + Math.floor(1000 + Math.random() * 9000) + "_" + String(Date.now()).slice(-4) + ".jpg";
+    stUrl = URL.createObjectURL(stBlob);
+    $("stimg").src = stUrl;
+    $("stinfo").textContent = "表 " + cov.w + "×" + cov.h + " / 裏 " + sec.w + "×" + sec.h + " / ファイル " + kb(file.length);
+    $("stsave").href = stUrl; $("stsave").download = stName;
+    $("stbox").hidden = false; $("strow").hidden = false;
+    stSay("できました(一致を確認済み)。『送る』で共有、または『保存』してからファイル送信してください", "ok");
+  } catch (err) { stSay(err.message || "作れませんでした", "bad"); }
+}
+$("stshare").addEventListener("click", async () => {
+  if (!stBlob) { stSay("先に表と裏の画像を選んでください", "bad"); return; }
+  const f = new File([stBlob], stName || "IMG.jpg", { type: "image/jpeg" });
+  if (navigator.canShare && navigator.canShare({ files: [f] })) {
+    try { await navigator.share({ files: [f] }); stSay("共有メニューを開きました。LINEやTeamsを選んでください", "ok"); }
+    catch (e) { if (e.name !== "AbortError") stSay("共有できませんでした。『保存』してからファイル送信で送ってください", "bad"); }
+  } else { stSay("このブラウザは直接共有に対応していません。『保存』してからLINE・Teamsのファイル送信で送ってください", "bad"); }
+});
+
 $("copy").addEventListener("click", async () => {
   if (!out.value) { say("コピーする結果がありません", "bad"); return; }
   try { await navigator.clipboard.writeText(out.value); say("コピーしました", "ok"); }

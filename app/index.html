@@ -67,6 +67,31 @@
     </figure>
   </section>
 
+  <section class="panel" aria-labelledby="st-h">
+    <h2 id="st-h">画像に隠して送る</h2>
+    <p class="note">表の画像(誰が見ても普通の写真)の中に、裏の画像(本当に送りたいもの)を隠した1枚のファイルを作ります。LINE・Teamsの<b>ファイル送信</b>で送ってください。写真として送ると圧縮されて壊れます。</p>
+    <div class="row imgrow">
+      <label for="cover" class="btnlike">① 表の画像を選ぶ</label>
+      <input type="file" id="cover" accept="image/*" class="vh">
+      <span id="coverinfo" class="note"></span>
+    </div>
+    <div class="row imgrow">
+      <label for="secret" class="btnlike">② 裏の画像を選ぶ</label>
+      <input type="file" id="secret" accept="image/*" class="vh">
+      <span id="secretinfo" class="note"></span>
+    </div>
+    <div id="stmsg" class="msg" role="status" aria-live="polite"></div>
+    <figure id="stbox" class="imgbox" hidden>
+      <img id="stimg" alt="表の画像のプレビュー">
+      <figcaption><span id="stinfo"></span></figcaption>
+    </figure>
+    <div class="row" id="strow" hidden>
+      <button id="stshare" class="main" type="button">送る(ファイルで共有)</button>
+      <a id="stsave" class="btnlike" download>保存</a>
+    </div>
+    <p class="note">受け取った人は、ファイルを保存して、このLUCIDの「画像を選ぶ」で開けば裏の画像が出ます(同じパスフレーズが必要)。</p>
+  </section>
+
   <details>
     <summary>仕組みと注意</summary>
     <p>暗号化にはAES-256-GCMを使います。パスフレーズからの鍵作成にはPBKDF2-SHA256を60万回かけます。1通ごとにランダムなソルトとノンスを作るので、同じ文でも毎回違う暗号文になります。改ざんや入力ミスがあると、復号は失敗します。</p>

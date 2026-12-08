@@ -198,6 +198,39 @@ async function imgDecryptParts(text, pass) {
   return unpackImage(await l2Open(raw, pass));
 }
 
+// ---- 写真に隠す(ステガノ) ----
+// 出力: 表(カバー)のJPEGバイト列 + マジック(8バイト) + 封をした「裏の画像」。
+// 普通のビューアは JPEG の終端(FFD9)で止まるので、開くと表の写真だけが見える。
+// LUCID はマジックを探して、その後ろの暗号データを復号し、裏の画像を取り出す。
+// 送った写真のバイトがそのまま届いた時だけ、裏が取り出せる(作り直されると表だけ残る)。
+const STEG_MAGIC = new Uint8Array([0x89, 0x4c, 0x55, 0x43, 0x53, 0x54, 0x47, 0x01]);
+
+function findMagic(buf) {
+  outer: for (let i = buf.length - STEG_MAGIC.length; i >= 0; i--) {
+    for (let j = 0; j < STEG_MAGIC.length; j++) if (buf[i + j] !== STEG_MAGIC[j]) continue outer;
+    return i;
+  }
+  return -1;
+}
+
+async function stegoEmbed(coverBytes, hiddenMime, hiddenBytes, pass) {
+  const sealed = await l2Seal(packImage(hiddenMime, hiddenBytes), pass);
+  const out = new Uint8Array(coverBytes.length + STEG_MAGIC.length + sealed.length);
+  out.set(coverBytes, 0);
+  out.set(STEG_MAGIC, coverBytes.length);
+  out.set(sealed, coverBytes.length + STEG_MAGIC.length);
+  return out;
+}
+
+function hasHidden(buf) { return findMagic(buf) >= 0; }
+
+async function stegoExtract(fileBytes, pass) {
+  const i = findMagic(fileBytes);
+  if (i < 0) return null;
+  const raw = fileBytes.slice(i + STEG_MAGIC.length);
+  return unpackImage(await l2Open(raw, pass));
+}
+
 async function fingerprint(pass) {
   const key = await crypto.subtle.importKey("raw", ENC.encode(pass.normalize("NFC")), "PBKDF2", false, ["deriveBits"]);
   const bits = new Uint8Array(await crypto.subtle.deriveBits(
