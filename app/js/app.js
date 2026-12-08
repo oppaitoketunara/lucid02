@@ -6,12 +6,13 @@ const $ = (id) => document.getElementById(id);
 const pp = $("pp"), inp = $("in"), out = $("out"), msg = $("msg"), stamp = $("stamp"), go = $("go");
 const say = (t, cls) => { msg.textContent = t; msg.className = "msg" + (cls ? " " + cls : ""); };
 const mode = () => {
+  if (textHasHidden(inp.value)) return "htext";
   if (isImageCipher(inp.value)) return "img";
   const m = /^[\s\u200b-\u200d\ufeff]*[lL]([12]):/.exec(inp.value); return m ? "l" + m[1] : "enc";
 };
 const paintMode = () => {
   const m = mode();
-  stamp.textContent = m === "enc" ? "暗号化します" : m === "img" ? "画像を復号します" : m === "l2" ? "復号します(L2)" : "復号します(L1・旧方式)";
+  stamp.textContent = m === "enc" ? "暗号化します" : m === "htext" ? "隠し文章を取り出します" : m === "img" ? "画像を復号します" : m === "l2" ? "復号します(L2)" : "復号します(L1・旧方式)";
   stamp.className = "stamp" + (m === "enc" ? "" : " dec");
 };
 let fpTimer = null, fpSeq = 0;
@@ -39,6 +40,11 @@ const run = async () => {
   hideImage(); hideParts();
   try {
     let r;
+    if (m === "htext") {
+      const secret = await textExtract(inp.value, pp.value);
+      out.value = secret; say("隠し文章を取り出しました", "ok");
+      return;
+    }
     if (m === "img") {
       const res = await imgDecryptParts(text, pp.value);
       out.value = "";
@@ -280,6 +286,25 @@ $("remember").addEventListener("change", () => { syncStore(); if ($("remember").
 { const saved = store.get(); if (saved) { pp.value = saved; $("remember").checked = true; paintPass(); } }
 paintMode();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+// ---- 文章に隠して送る ----
+const htSay = (t, cls) => { const d = $("htmsg"); d.textContent = t; d.className = "msg" + (cls ? " " + cls : ""); };
+$("htmake").addEventListener("click", async () => {
+  const cover = $("htcover").value, secret = $("htsecret").value;
+  if (!secret) { htSay("裏の文章を入れてください", "bad"); return; }
+  if (!pp.value) { htSay("先にパスフレーズを入れてください", "bad"); pp.focus(); return; }
+  htSay("作成中…"); $("htout").value = "";
+  try {
+    const packed = await textEmbed(cover, secret, pp.value);
+    if ((await textExtract(packed, pp.value)) !== secret) throw new Error("検証に失敗しました。もう一度試してください");
+    $("htout").value = packed;
+    htSay("できました(一致を確認済み)。『コピー』して貼り付けてください。見た目は表の文章と同じです", "ok");
+  } catch (err) { htSay(err.message || "作れませんでした", "bad"); }
+});
+$("htcopy").addEventListener("click", async () => {
+  if (!$("htout").value) { htSay("先に『作る』を押してください", "bad"); return; }
+  try { await navigator.clipboard.writeText($("htout").value); htSay("コピーしました", "ok"); }
+  catch (e) { $("htout").focus(); $("htout").select(); $("htout").setSelectionRange(0, $("htout").value.length); htSay("自動コピーできませんでした。選択済みなので手動でコピーしてください", "bad"); }
+});
 const env = "診断: 安全な接続=" + (window.isSecureContext ? "はい" : "いいえ") + " / 暗号機能=" + (window.crypto && crypto.subtle ? "あり" : "なし") + " / " + navigator.userAgent.replace(/^Mozilla\/5\.0 /, "");
 $("diag").textContent = env;
 if (!(window.crypto && crypto.subtle)) { say("このブラウザ環境では暗号機能(Web Crypto)が使えません。下の診断の内容を教えてください", "bad"); go.disabled = true; $("gen").disabled = !(window.crypto && crypto.getRandomValues); }

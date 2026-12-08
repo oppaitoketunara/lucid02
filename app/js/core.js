@@ -231,6 +231,51 @@ async function stegoExtract(fileBytes, pass) {
   return unpackImage(await l2Open(raw, pass));
 }
 
+// ---- 文章に文章を隠す ----
+// 暗号化した裏の文章を「異体字セレクタ」という見えない文字の並びにして、表の文章の後ろにくっつける。
+// 1バイト = 見えない文字1つ。表の文章しか画面には出ない。送受信やコピーで見えない文字が
+// 消えなければ、受け取り側で裏を取り出せる(ここが通るかは送るアプリ次第)。
+const VS_A = 0xfe00, VS_B = 0xe0100; // U+FE00..FE0F と U+E0100..E01EF の計256個を1バイトに対応
+const byteToVS = (b) => String.fromCodePoint(b < 16 ? VS_A + b : VS_B + (b - 16));
+const cpToByte = (cp) => (cp >= VS_A && cp <= VS_A + 15) ? cp - VS_A : (cp >= VS_B && cp <= VS_B + 239) ? cp - VS_B + 16 : -1;
+const TEXT_MAGIC = STEG_MAGIC; // 画像隠しと同じ8バイトの目印
+
+function collectVSBytes(text) {
+  const out = [];
+  for (const ch of text) { const b = cpToByte(ch.codePointAt(0)); if (b >= 0) out.push(b); }
+  return new Uint8Array(out);
+}
+
+// 表示用: 見えない文字(異体字セレクタ)を取り除いた、表の文章だけを返す
+function stripVS(text) {
+  let out = "";
+  for (const ch of text) if (cpToByte(ch.codePointAt(0)) < 0) out += ch;
+  return out;
+}
+
+function textHasHidden(text) {
+  const u = collectVSBytes(text);
+  return u.length >= TEXT_MAGIC.length && findMagic(u) >= 0;
+}
+
+async function textEmbed(coverText, secretText, pass) {
+  const sealed = await l2Seal(ENC.encode(secretText), pass);
+  const payload = new Uint8Array(TEXT_MAGIC.length + sealed.length);
+  payload.set(TEXT_MAGIC, 0);
+  payload.set(sealed, TEXT_MAGIC.length);
+  let hidden = "";
+  for (const b of payload) hidden += byteToVS(b);
+  return coverText + hidden;
+}
+
+async function textExtract(text, pass) {
+  const u = collectVSBytes(text);
+  const at = findMagic(u);
+  if (at < 0) throw new Error("隠し文章が見つかりません(送受信の途中で消えた可能性があります)");
+  const pt = await l2Open(u.slice(at + TEXT_MAGIC.length), pass);
+  return DEC.decode(pt);
+}
+
 async function fingerprint(pass) {
   const key = await crypto.subtle.importKey("raw", ENC.encode(pass.normalize("NFC")), "PBKDF2", false, ["deriveBits"]);
   const bits = new Uint8Array(await crypto.subtle.deriveBits(

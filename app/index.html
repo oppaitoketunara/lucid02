@@ -92,6 +92,21 @@
     <p class="note">受け取った人は、ファイルを保存して、このLUCIDの「画像を選ぶ」で開けば裏の画像が出ます(同じパスフレーズが必要)。</p>
   </section>
 
+  <section class="panel" aria-labelledby="ht-h">
+    <h2 id="ht-h">文章に隠して送る(お試し)</h2>
+    <p class="note">表の文章(普通のメッセージ)の中に、裏の文章を見えない文字で隠します。できた文をそのままLINEやTeamsに貼って送れます(ファイルにしなくていい)。ただし送受信で見えない文字が消えると裏は取り出せません。まず短い文で往復できるか試してください。</p>
+    <label for="htcover">① 表の文章(相手にも見える)</label>
+    <textarea id="htcover" placeholder="例:了解、あとで連絡するね"></textarea>
+    <label for="htsecret" class="mt6">② 裏の文章(隠したい中身)</label>
+    <textarea id="htsecret" placeholder="隠したい文章"></textarea>
+    <div class="row"><span class="grow"></span><button id="htmake" class="main" type="button">作る</button></div>
+    <div id="htmsg" class="msg" role="status" aria-live="polite"></div>
+    <label for="htout" class="mt6">送る文(これをコピーして貼る)</label>
+    <textarea id="htout" class="out" readonly placeholder="ここに、見た目は表の文章と同じ送信用の文が出ます"></textarea>
+    <div class="row"><button id="htcopy" type="button">コピー</button></div>
+    <p class="note">受け取った人は、届いた文をこのLUCIDの入力欄に貼って「変換」を押すと、裏の文章が出ます(同じパスフレーズが必要)。</p>
+  </section>
+
 </div>
 <div id="diag" class="wrap diag"></div>
 <script src="js/core.js"></script>
