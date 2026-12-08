@@ -5,9 +5,17 @@ window.addEventListener("unhandledrejection", function (e) { var d = document.ge
 const $ = (id) => document.getElementById(id);
 const pp = $("pp"), inp = $("in"), out = $("out"), msg = $("msg"), stamp = $("stamp"), go = $("go");
 const syncRes = () => { $("resbox").hidden = !(out.value || !$("parts").hidden || !$("imgbox").hidden); };
-const say = (t, cls) => { msg.textContent = t; msg.className = "msg" + (cls ? " " + cls : ""); setTimeout(syncRes); };
+// 触覚フィードバック: 振動に対応した端末(主にAndroid)だけ。iPhoneのSafariはWebからの振動を許していない
+const haptic = (kind) => { try { if (navigator.vibrate) navigator.vibrate(kind === "bad" ? [25, 40, 25] : kind === "ok" ? 15 : 8); } catch (e) {} };
+const sayIn = (el, t, cls) => { el.textContent = t; el.className = "msg" + (cls ? " " + cls : ""); if (cls === "ok" || cls === "bad") haptic(cls); };
+const say = (t, cls) => { sayIn(msg, t, cls); setTimeout(syncRes); };
+// 処理中のボタン: 中に回転表示を出して押せなくする(二度押し防止)
+const busy = (btn, on) => { if (!btn) return; btn.disabled = on; btn.classList.toggle("busy", on); };
 // パスフレーズが必要な時: たたんだ欄を開いて入力欄へ
-const needPass = () => { $("ppbox").open = true; pp.focus(); };
+const sheet = $("ppsheet");
+const openSheet = () => { if (!sheet.open) { sheet.style.transform = ""; sheet.showModal(); } };
+const closeSheet = () => { if (sheet.open) sheet.close(); };
+const needPass = () => { openSheet(); pp.focus(); };
 const mode = () => {
   if (textHasHidden(inp.value)) return "htext";
   if (isImageCipher(inp.value)) return "img";
@@ -28,8 +36,8 @@ const paintPass = () => {
   $("ppwarn").hidden = !v || v.length >= 12;
   clearTimeout(fpTimer);
   const sum = $("ppsum");
-  if (!v) { $("fp").textContent = "照合コード:パスフレーズを入れると表示されます"; sum.textContent = "パスフレーズを設定する"; $("ppfp").textContent = ""; sum.closest("summary").classList.remove("set"); return; }
-  sum.textContent = "パスフレーズ設定済み"; $("ppfp").textContent = "照合コード 計算中…"; sum.closest("summary").classList.add("set");
+  if (!v) { $("fp").textContent = "照合コード:パスフレーズを入れると表示されます"; sum.textContent = "パスフレーズを設定"; $("ppfp").textContent = "タップして設定"; $("ppopen").classList.remove("set"); return; }
+  sum.textContent = "パスフレーズ設定済み"; $("ppfp").textContent = "照合コード 計算中…"; $("ppopen").classList.add("set");
   $("fp").textContent = "照合コード:計算中…";
   const seq = ++fpSeq;
   fpTimer = setTimeout(async () => {
@@ -41,7 +49,7 @@ const run = async () => {
   const text = inp.value, m = mode();
   if (!text) { say("入力が空です", "bad"); return; }
   if (m !== "l1" && !pp.value) { say("先にパスフレーズを入れてください", "bad"); needPass(); return; }
-  go.disabled = true; say("処理中…");
+  busy(go, true); say("処理中…", "busy");
   hideImage(); hideParts();
   try {
     let r;
@@ -66,7 +74,7 @@ const run = async () => {
     else { r = l1Decrypt(text.trim()); say("L1を復号しました", "ok"); }
     out.value = r;
   } catch (e) { out.value = ""; say(e.message || "処理できませんでした", "bad"); }
-  finally { go.disabled = false; }
+  finally { busy(go, false); }
 };
 inp.addEventListener("input", paintMode);
 pp.addEventListener("input", paintPass);
@@ -186,7 +194,8 @@ inp.addEventListener("paste", (e) => { const f = imageFrom(e.clipboardData); if 
 inp.addEventListener("dragover", (e) => { if (e.dataTransfer && [...(e.dataTransfer.items || [])].some((i) => i.kind === "file")) e.preventDefault(); });
 inp.addEventListener("drop", (e) => { const f = imageFrom(e.dataTransfer); if (f) { e.preventDefault(); handleImage(f); } });
 // 貼り付けて変換: クリップボードに画像があれば画像として、文字なら入力欄に入れて変換まで進める
-$("pastego").addEventListener("click", async () => {
+$("pastego").addEventListener("click", async () => { busy($("pastego"), true); try { await pasteGo(); } finally { busy($("pastego"), false); } });
+async function pasteGo() {
   let text = "";
   try {
     if (navigator.clipboard && navigator.clipboard.read) {
@@ -199,8 +208,8 @@ $("pastego").addEventListener("click", async () => {
     else throw new Error("no clipboard");
   } catch (e) { say("貼り付けできませんでした。入力欄を長押しして貼り付けてから「変換」を押してください", "bad"); inp.focus(); return; }
   if (!text) { say("コピーされた文字や画像がありません", "bad"); return; }
-  inp.value = text; paintMode(); run();
-});
+  inp.value = text; paintMode(); await run();
+}
 // 画像を読み込んだ時: 裏に隠し画像があれば取り出す。無ければ今まで通り文章方式で暗号化する
 async function handleImage(file) {
   try {
@@ -212,7 +221,7 @@ async function handleImage(file) {
 async function revealHidden(bytes) {
   hideImage(); hideParts(); out.value = "";
   if (!pp.value) { say("隠し画像が入っています。パスフレーズを入れてから、もう一度開いてください", "bad"); needPass(); return; }
-  say("隠し画像を取り出し中…");
+  say("隠し画像を取り出し中…", "busy");
   try {
     const r = await stegoExtract(bytes, pp.value);
     if (!r) { say("隠し画像が見つかりませんでした", "bad"); return; }
@@ -223,7 +232,7 @@ async function revealHidden(bytes) {
 async function encryptImage(file) {
   if (!pp.value) { say("先にパスフレーズを入れてください", "bad"); needPass(); return; }
   const maxParts = +$("size").value;
-  hideImage(); hideParts(); out.value = ""; say("画像を準備中…");
+  hideImage(); hideParts(); out.value = ""; say("画像を準備中…", "busy");
   try {
     let bytes, mime, note = "";
     if (file.type === "image/gif" && file.size <= imageBudget(maxParts, "image/gif")) {
@@ -233,7 +242,7 @@ async function encryptImage(file) {
       bytes = r.bytes; mime = r.mime; note = r.w + "×" + r.h;
       if (file.type === "image/gif") note += "・GIFが大きいので静止画にしました";
     }
-    say("暗号化中…");
+    say("暗号化中…", "busy");
     const parts = await imgEncryptParts(bytes, mime, pp.value);
     const back = await imgDecryptParts(parts.join("\n"), pp.value);
     if (back.incomplete || back.bytes.length !== bytes.length || back.bytes.some((v, i) => v !== bytes[i])) throw new Error("検証に失敗しました。もう一度試してください");
@@ -244,7 +253,7 @@ async function encryptImage(file) {
 }
 // ---- 画像に隠して送る ----
 let coverFile = null, secretFile = null, stBlob = null, stUrl = null, stName = null;
-const stSay = (t, cls) => { const d = $("stmsg"); d.textContent = t; d.className = "msg" + (cls ? " " + cls : ""); };
+const stSay = (t, cls) => sayIn($("stmsg"), t, cls);
 // 表の画像を、普通の写真に見えるJPEGにする(トレーリングデータ方式のため表は必ずJPEG)
 async function compressPlain(file, maxSide, q) {
   const im = await loadImg(file);
@@ -262,11 +271,11 @@ async function buildHidden() {
   if (!coverFile || !secretFile) return;
   if (!pp.value) { stSay("先にパスフレーズを入れてください", "bad"); needPass(); return; }
   if (stUrl) { URL.revokeObjectURL(stUrl); stUrl = null; }
-  $("stbox").hidden = true; $("strow").hidden = true; stBlob = null; stSay("画像を準備中…");
+  $("stbox").hidden = true; $("strow").hidden = true; stBlob = null; stSay("画像を準備中…", "busy");
   try {
     const cov = await compressPlain(coverFile, 1600, 0.82);
     const sec = await compressToBudget(secretFile, 600 * 1024);
-    stSay("隠しています…");
+    stSay("隠しています…", "busy");
     const file = await stegoEmbed(cov.bytes, sec.mime, sec.bytes, pp.value);
     const back = await stegoExtract(file, pp.value);
     if (!back || back.bytes.length !== sec.bytes.length || back.bytes.some((v, i) => v !== sec.bytes[i])) throw new Error("検証に失敗しました。もう一度試してください");
@@ -294,32 +303,54 @@ $("copy").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(out.value); say("コピーしました", "ok"); }
   catch (e) { out.focus(); out.select(); out.setSelectionRange(0, out.value.length); say("自動コピーできませんでした。選択済みなので手動でコピーしてください", "bad"); }
 });
-$("remember").addEventListener("change", () => { syncStore(); if ($("remember").checked) say("このスマホに記憶しました。会社PCや共用の端末では使わないでください", "ok"); });
-{ const saved = store.get(); if (saved) { pp.value = saved; $("remember").checked = true; paintPass(); $("ppbox").open = false; } }
+$("remember").addEventListener("change", () => { syncStore(); haptic("tick"); if ($("remember").checked) say("このスマホに記憶しました。会社PCや共用の端末では使わないでください", "ok"); });
+{ const saved = store.get(); if (saved) { pp.value = saved; $("remember").checked = true; paintPass(); } }
 // タブ切り替え(最後に開いたタブを覚える)
 const TABS = ["cv", "ht", "st"];
 const showTab = (id) => {
   for (const t of TABS) { $(t).hidden = t !== id; $("tab-" + t).setAttribute("aria-selected", String(t === id)); }
+  $("cvopt").hidden = id !== "cv";
   try { localStorage.setItem("lucid02-tab", id); } catch (e) {}
 };
-for (const t of TABS) $("tab-" + t).addEventListener("click", () => showTab(t));
-$("ppbox").addEventListener("toggle", () => { if ($("ppbox").open && !pp.value) pp.focus(); });
+for (const t of TABS) $("tab-" + t).addEventListener("click", () => { if ($(t).hidden) { showTab(t); haptic("tick"); window.scrollTo(0, 0); } });
+// ---- シート ----
+$("ppopen").addEventListener("click", () => { openSheet(); if (!pp.value) pp.focus(); });
+$("ppdone").addEventListener("click", closeSheet);
+// 背景(シートの外)を押したら閉じる
+sheet.addEventListener("click", (e) => { const r = sheet.getBoundingClientRect(); if (e.clientY < r.top) closeSheet(); });
+// 上の取っ手を下に引いたら閉じる(入力は即時に反映されるので、閉じて失うものはない)
+{ let y0 = null, dy = 0; const g = $("ppgrab");
+  g.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) return; y0 = e.clientY; dy = 0; g.setPointerCapture(e.pointerId); sheet.style.transition = "none"; });
+  g.addEventListener("pointermove", (e) => { if (y0 === null) return; dy = Math.max(0, e.clientY - y0); sheet.style.transform = "translateY(" + dy + "px)"; });
+  const end = () => { if (y0 === null) return; y0 = null; sheet.style.transition = ""; if (dy > 90) closeSheet(); else sheet.style.transform = ""; };
+  g.addEventListener("pointerup", end); g.addEventListener("pointercancel", end); }
+// ---- 画像の通数(セグメント) ----
+for (const b of $("sizeseg").querySelectorAll("button")) b.addEventListener("click", () => {
+  for (const x of $("sizeseg").querySelectorAll("button")) x.setAttribute("aria-checked", String(x === b));
+  $("size").value = b.dataset.v; haptic("tick");
+  try { localStorage.setItem("lucid02-size", b.dataset.v); } catch (e) {}
+});
+{ let v = null; try { v = localStorage.getItem("lucid02-size"); } catch (e) {} const b = v && $("sizeseg").querySelector('button[data-v="' + v + '"]'); if (b) b.click(); }
+// ---- キーボードが出ている間は下のタブバーを隠し、入力欄が隠れないようにする ----
+document.addEventListener("focusin", (e) => { if (e.target.matches("input:not([type=checkbox]):not([type=file]),textarea")) { document.body.classList.add("kb"); setTimeout(() => e.target.scrollIntoView({ block: "center", behavior: "smooth" }), 300); } });
+document.addEventListener("focusout", () => setTimeout(() => { if (!document.activeElement || !document.activeElement.matches("input,textarea")) document.body.classList.remove("kb"); }, 100));
 { let t = null; try { t = localStorage.getItem("lucid02-tab"); } catch (e) {} showTab(TABS.includes(t) ? t : "cv"); }
 paintMode();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 // ---- 文章に隠して送る ----
-const htSay = (t, cls) => { const d = $("htmsg"); d.textContent = t; d.className = "msg" + (cls ? " " + cls : ""); };
+const htSay = (t, cls) => sayIn($("htmsg"), t, cls);
 $("htmake").addEventListener("click", async () => {
   const cover = $("htcover").value, secret = $("htsecret").value;
   if (!secret) { htSay("裏の文章を入れてください", "bad"); return; }
   if (!pp.value) { htSay("先にパスフレーズを入れてください", "bad"); needPass(); return; }
-  htSay("作成中…"); $("htout").value = ""; $("htres").hidden = true;
+  htSay("作成中…", "busy"); $("htout").value = ""; $("htres").hidden = true; busy($("htmake"), true);
   try {
     const packed = await textEmbed(cover, secret, pp.value);
     if ((await textExtract(packed, pp.value)) !== secret) throw new Error("検証に失敗しました。もう一度試してください");
     $("htout").value = packed; $("htres").hidden = false;
     htSay("できました(一致を確認済み)。『コピー』して貼り付けてください。見た目は表の文章と同じです", "ok");
   } catch (err) { htSay(err.message || "作れませんでした", "bad"); }
+  finally { busy($("htmake"), false); }
 });
 $("htcopy").addEventListener("click", async () => {
   if (!$("htout").value) { htSay("先に『作る』を押してください", "bad"); return; }
