@@ -326,7 +326,7 @@ $("htcopy").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText($("htout").value); htSay("コピーしました", "ok"); }
   catch (e) { $("htout").focus(); $("htout").select(); $("htout").setSelectionRange(0, $("htout").value.length); htSay("自動コピーできませんでした。選択済みなので手動でコピーしてください", "bad"); }
 });
-const env = "診断: 安全な接続=" + (window.isSecureContext ? "はい" : "いいえ") + " / 暗号機能=" + (window.crypto && crypto.subtle ? "あり" : "なし") + " / " + navigator.userAgent.replace(/^Mozilla\/5\.0 /, "");
+const env = "版 " + (document.body.dataset.v || "?") + " / 診断: 安全な接続=" + (window.isSecureContext ? "はい" : "いいえ") + " / 暗号機能=" + (window.crypto && crypto.subtle ? "あり" : "なし") + " / " + navigator.userAgent.replace(/^Mozilla\/5\.0 /, "");
 $("diag").textContent = env;
 if (!(window.crypto && crypto.subtle)) { say("このブラウザ環境では暗号機能(Web Crypto)が使えません。下の診断の内容を教えてください", "bad"); go.disabled = true; $("gen").disabled = !(window.crypto && crypto.getRandomValues); }
 }
