@@ -27,12 +27,10 @@ const paintMode = () => {
   stamp.className = "stamp" + (m === "enc" ? "" : " dec");
 };
 let fpTimer = null, fpSeq = 0;
-const store = { get(){ try { return localStorage.getItem("lucid02-pp"); } catch (e) { return null; } },
-  set(v){ try { localStorage.setItem("lucid02-pp", v); return true; } catch (e) { return false; } },
-  del(){ try { localStorage.removeItem("lucid02-pp"); } catch (e) {} } };
-const syncStore = () => { if ($("remember").checked) { if (!store.set(pp.value)) say("この環境では記憶できません。毎回入力してください", "bad"); } else store.del(); };
+// パスはどこにも保存しない(ページを閉じれば消える)。旧版で記憶したパスが残っていれば、開いた時点で消す
+try { localStorage.removeItem("lucid02-pp"); } catch (e) {}
 const paintPass = () => {
-  const v = pp.value; syncStore();
+  const v = pp.value;
   $("ppwarn").hidden = !v || v.length >= 12;
   clearTimeout(fpTimer);
   const sum = $("ppsum");
@@ -315,8 +313,6 @@ $("copy").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(out.value); say("コピーしました", "ok"); }
   catch (e) { out.focus(); out.select(); out.setSelectionRange(0, out.value.length); say("自動コピーできませんでした。選択済みなので手動でコピーしてください", "bad"); }
 });
-$("remember").addEventListener("change", () => { syncStore(); haptic("tick"); if ($("remember").checked) say("このスマホに記憶しました。会社PCや共用の端末では使わないでください", "ok"); });
-{ const saved = store.get(); if (saved) { pp.value = saved; $("remember").checked = true; paintPass(); } }
 // タブ切り替え(最後に開いたタブを覚える)
 const TABS = ["cv", "ht", "st", "fl"];
 const showTab = (id) => {
