@@ -318,7 +318,7 @@ $("copy").addEventListener("click", async () => {
 $("remember").addEventListener("change", () => { syncStore(); haptic("tick"); if ($("remember").checked) say("このスマホに記憶しました。会社PCや共用の端末では使わないでください", "ok"); });
 { const saved = store.get(); if (saved) { pp.value = saved; $("remember").checked = true; paintPass(); } }
 // タブ切り替え(最後に開いたタブを覚える)
-const TABS = ["cv", "ht", "st"];
+const TABS = ["cv", "ht", "st", "fl"];
 const showTab = (id) => {
   for (const t of TABS) { $(t).hidden = t !== id; $("tab-" + t).setAttribute("aria-selected", String(t === id)); }
   $("cvopt").hidden = id !== "cv";
@@ -436,6 +436,51 @@ $("htcopy").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText($("htout").value); htSay("コピーしました", "ok"); }
   catch (e) { $("htout").focus(); $("htout").select(); $("htout").setSelectionRange(0, $("htout").value.length); htSay("自動コピーできませんでした。選択済みなので手動でコピーしてください", "bad"); }
 });
+// ---- ファイルをまるごと暗号化 ----
+let flBlob = null, flUrl = null, flName = null;
+const flSay = (t, cls) => sayIn($("flmsg"), t, cls);
+$("flpick").addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) handleFile(f); });
+function finishFile() {
+  if (flUrl) { URL.revokeObjectURL(flUrl); flUrl = null; }
+  flUrl = URL.createObjectURL(flBlob);
+  $("flsave").href = flUrl; $("flsave").download = flName;
+  $("flrow").hidden = false;
+}
+async function handleFile(file) {
+  if (!pp.value) { flSay("先にパスフレーズを入れてください", "bad"); needPass(); return; }
+  if (flUrl) { URL.revokeObjectURL(flUrl); flUrl = null; }
+  flBlob = null; $("flrow").hidden = true;
+  $("flinfo").textContent = file.name + "(" + kb(file.size) + ")";
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (isLucidFile(bytes)) {
+      flSay("復号中…", "busy");
+      const r = await fileDecrypt(bytes, pp.value);
+      flBlob = new Blob([r.bytes], { type: r.mime });
+      flName = r.name || ("lucid-" + Date.now());
+      finishFile();
+      flSay("復号しました:" + flName + "。『送る』か『保存』で取り出せます", "ok");
+    } else {
+      flSay("暗号化中…(大きいファイルは少し待ってください)", "busy");
+      const enc = await fileEncrypt(file.name, file.type, bytes, pp.value);
+      const back = await fileDecrypt(enc, pp.value);
+      if (back.name !== file.name || back.bytes.length !== bytes.length || back.bytes.some((v, i) => v !== bytes[i])) throw new Error("検証に失敗しました。もう一度試してください");
+      flBlob = new Blob([enc], { type: "application/octet-stream" });
+      flName = "LUCID_" + String(Date.now()).slice(-8) + ".lucid";
+      finishFile();
+      flSay("暗号化しました(元に戻ることを確認済み)。『送る』でそのまま送れます。相手はこのアプリの『ファイル』に入れれば元に戻ります", "ok");
+    }
+  } catch (err) { flSay(err.message || "処理できませんでした", "bad"); }
+}
+$("flshare").addEventListener("click", async () => {
+  if (!flBlob) { flSay("先にファイルを選んでください", "bad"); return; }
+  const f = new File([flBlob], flName, { type: flBlob.type || "application/octet-stream" });
+  if (navigator.canShare && navigator.canShare({ files: [f] })) {
+    try { await navigator.share({ files: [f] }); flSay("共有メニューを開きました。LINEやTeamsを選んでください", "ok"); }
+    catch (e) { if (e.name !== "AbortError") flSay("共有できませんでした。『保存』してからファイル送信で送ってください", "bad"); }
+  } else { flSay("このブラウザは直接共有に対応していません。『保存』してからLINE・Teamsのファイル送信で送ってください", "bad"); }
+});
+
 const env = "版 " + (document.body.dataset.v || "?") + " / 診断: 安全な接続=" + (window.isSecureContext ? "はい" : "いいえ") + " / 暗号機能=" + (window.crypto && crypto.subtle ? "あり" : "なし") + " / " + navigator.userAgent.replace(/^Mozilla\/5\.0 /, "");
 $("diag").textContent = env;
 if (!(window.crypto && crypto.subtle)) { say("このブラウザ環境では暗号機能(Web Crypto)が使えません。下の診断の内容を教えてください", "bad"); go.disabled = true; $("gen").disabled = !(window.crypto && crypto.getRandomValues); }

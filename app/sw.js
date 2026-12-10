@@ -1,6 +1,6 @@
 // オフラインでも開けるように、アプリ本体だけをキャッシュする。外部には一切通信しない。
-const CACHE = "lucid02-v18";
-const FILES = ["./", "./index.html", "./css/style.css?v=18", "./js/core.js?v=18", "./js/templates.js?v=18", "./js/app.js?v=18", "./manifest.webmanifest",
+const CACHE = "lucid02-v19";
+const FILES = ["./", "./index.html", "./css/style.css?v=19", "./js/core.js?v=19", "./js/templates.js?v=19", "./js/app.js?v=19", "./manifest.webmanifest",
   "./icons/icon-180.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-512-maskable.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {

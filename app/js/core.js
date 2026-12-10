@@ -316,3 +316,48 @@ function genPassphrase() {
   for (let i = 0; i < 24; i++) s += (i && i % 4 === 0 ? "-" : "") + a[r[i] % 32];
   return s;
 }
+
+// ---- ファイルをまるごと暗号化 ----
+// 出力ファイル: マジック(8バイト) + 封をした「名前 ‖ 種類 ‖ 中身」。拡張子は .lucid。
+// 元のファイル名は封の中に入るので、外から見える .lucid のファイル名には出ない。
+// 送受信で1バイトも変わらなければ元のファイルに戻る(そのままファイル送信すれば変わらない)。
+const LF_MAGIC = new Uint8Array([0x89, 0x4c, 0x55, 0x43, 0x46, 0x49, 0x4c, 0x01]); // 0x89 L U C F I L 0x01
+
+// 中身: "LFIL" + 名前の長さ(2バイト) + 名前(UTF-8) + 種類の長さ(1バイト) + 種類 + ファイルのバイト列
+function packFile(name, mime, bytes) {
+  const n = ENC.encode(name), m = ENC.encode(mime);
+  if (n.length > 65535) throw new Error("ファイル名が長すぎます");
+  if (m.length > 255) throw new Error("ファイルの種類の文字列が長すぎます");
+  const out = new Uint8Array(7 + n.length + m.length + bytes.length);
+  out.set(ENC.encode("LFIL"), 0);
+  out[4] = n.length >> 8; out[5] = n.length & 0xff;
+  out.set(n, 6);
+  out[6 + n.length] = m.length;
+  out.set(m, 7 + n.length);
+  out.set(bytes, 7 + n.length + m.length);
+  return out;
+}
+
+function unpackFile(b) {
+  if (b.length < 7 || DEC.decode(b.slice(0, 4)) !== "LFIL") throw new Error("ファイルの中身を読み取れません");
+  const nl = (b[4] << 8) | b[5];
+  const ml = b[6 + nl];
+  const name = DEC.decode(b.slice(6, 6 + nl));
+  const mime = DEC.decode(b.slice(7 + nl, 7 + nl + ml));
+  return { name, mime: mime || "application/octet-stream", bytes: b.slice(7 + nl + ml) };
+}
+
+const isLucidFile = (bytes) => bytes.length >= LF_MAGIC.length + 28 && LF_MAGIC.every((v, i) => bytes[i] === v);
+
+async function fileEncrypt(name, mime, bytes, pass) {
+  const sealed = await l2Seal(packFile(name, mime || "application/octet-stream", bytes), pass);
+  const out = new Uint8Array(LF_MAGIC.length + sealed.length);
+  out.set(LF_MAGIC, 0);
+  out.set(sealed, LF_MAGIC.length);
+  return out;
+}
+
+async function fileDecrypt(bytes, pass) {
+  if (!isLucidFile(bytes)) throw new Error("これはLUCIDで暗号化したファイル(.lucid)ではありません");
+  return unpackFile(await l2Open(bytes.slice(LF_MAGIC.length), pass));
+}
