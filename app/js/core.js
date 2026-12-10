@@ -318,8 +318,8 @@ function genPassphrase() {
 }
 
 // ---- ファイルをまるごと暗号化 ----
-// 出力ファイル: マジック(8バイト) + 封をした「名前 ‖ 種類 ‖ 中身」。拡張子は .lucid。
-// 元のファイル名は封の中に入るので、外から見える .lucid のファイル名には出ない。
+// 出力ファイル: マジック(8バイト) + 封をした「名前 ‖ 種類 ‖ 中身」。拡張子は .icdd。
+// 元のファイル名は封の中に入るので、外から見える .icdd のファイル名には出ない。
 // 送受信で1バイトも変わらなければ元のファイルに戻る(そのままファイル送信すれば変わらない)。
 const LF_MAGIC = new Uint8Array([0x89, 0x4c, 0x55, 0x43, 0x46, 0x49, 0x4c, 0x01]); // 0x89 L U C F I L 0x01
 
@@ -358,6 +358,6 @@ async function fileEncrypt(name, mime, bytes, pass) {
 }
 
 async function fileDecrypt(bytes, pass) {
-  if (!isLucidFile(bytes)) throw new Error("これはLUCIDで暗号化したファイル(.lucid)ではありません");
+  if (!isLucidFile(bytes)) throw new Error("これはLUCIDで暗号化したファイル(.icdd)ではありません");
   return unpackFile(await l2Open(bytes.slice(LF_MAGIC.length), pass));
 }

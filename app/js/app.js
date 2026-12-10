@@ -466,7 +466,7 @@ async function handleFile(file) {
       const back = await fileDecrypt(enc, pp.value);
       if (back.name !== file.name || back.bytes.length !== bytes.length || back.bytes.some((v, i) => v !== bytes[i])) throw new Error("検証に失敗しました。もう一度試してください");
       flBlob = new Blob([enc], { type: "application/octet-stream" });
-      flName = "LUCID_" + String(Date.now()).slice(-8) + ".lucid";
+      flName = String(Date.now()).slice(-8) + ".icdd";
       finishFile();
       flSay("暗号化しました(元に戻ることを確認済み)。『送る』でそのまま送れます。相手はこのアプリの『ファイル』に入れれば元に戻ります", "ok");
     }
