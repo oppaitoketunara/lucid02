@@ -23,7 +23,7 @@ const mode = () => {
 };
 const paintMode = () => {
   const m = mode();
-  stamp.textContent = m === "enc" ? "暗号化します" : m === "htext" ? "隠し文章を取り出します" : m === "img" ? "画像を復号します" : m === "l2" ? "復号します(L2)" : "復号します(L1・旧方式)";
+  stamp.textContent = m === "enc" ? "暗号化します" : m === "htext" ? "隠し文章を取り出します" : m === "img" ? "復号します" : m === "l2" ? "復号します(L2)" : "復号します(L1・旧方式)";
   stamp.className = "stamp" + (m === "enc" ? "" : " dec");
 };
 let fpTimer = null, fpSeq = 0;
@@ -62,13 +62,25 @@ const run = async () => {
       const res = await imgDecryptParts(text, pp.value);
       out.value = "";
       if (res.incomplete) say(res.have + "/" + res.n + "通 受け取り済み。足りないのは " + res.missing.join("・") + " 通目です。入力欄に続けて貼り付けてから、もう一度「変換」を押してください", "bad");
+      else if (res.mime.startsWith("text/")) { out.value = await packedToText(res.mime, res.bytes); say("復号しました", "ok"); }
       else { showImage(res.mime, res.bytes, "復号した画像"); say("画像を復号しました。長押しか「画像を保存」で保存できます", "ok"); }
       return;
     }
     if (m === "enc") {
       if (textHasPayload(text)) { say("隠し文章が入っていますが、末尾の「。」が無いため取り出しません。送られてきた文に「。」が残っているか確認してください", "bad"); return; }
-      r = await l2Encrypt(text, pp.value);
-      if ((await l2Decrypt(r, pp.value)) !== text) throw new Error("検証に失敗しました。もう一度試してください");
+      // 今の方式(L2)と、圧縮+漢字の方式(L2K)の両方を作り、短い方を出す。長すぎればL2Kで何通かに分ける
+      const l2 = await l2Encrypt(text, pp.value);
+      const parts = await longTextEncryptParts(text, pp.value);
+      const kLen = parts.reduce((n, p) => n + p.length, 0);
+      if (parts.length === 1 && l2.length <= kLen) {
+        if ((await l2Decrypt(l2, pp.value)) !== text) throw new Error("検証に失敗しました。もう一度試してください");
+        r = l2;
+      } else {
+        const back = await imgDecryptParts(parts.join("\n"), pp.value);
+        if (back.incomplete || (await packedToText(back.mime, back.bytes)) !== text) throw new Error("検証に失敗しました。もう一度試してください");
+        if (parts.length > 1) { out.value = ""; renderParts(parts); say("長い文章を" + parts.length + "通に分けて暗号化しました(一致を確認済み)。1通ずつコピーして送ってください", "ok"); return; }
+        r = parts[0];
+      }
       say("暗号化しました(原文との一致を確認済み)", "ok");
     } else if (m === "l2") { r = await l2Decrypt(text.trim(), pp.value); say("復号しました", "ok"); }
     else { r = l1Decrypt(text.trim()); say("L1を復号しました", "ok"); }

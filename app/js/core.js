@@ -102,6 +102,9 @@ const L2K_PREFIX = "L2K:";
 const L2K_PART_CHARS = 7000;
 const L2P_PART_CHARS = 7900;
 const IMG_MIMES = ["image/jpeg", "image/gif", "image/png", "image/webp"];
+// 長い文章も同じ漢字方式で送る。圧縮できるブラウザでは圧縮してから入れる
+const TEXT_Z = "text/x-lucid-deflate", TEXT_RAW = "text/plain";
+const PACK_MIMES = [...IMG_MIMES, TEXT_Z, TEXT_RAW];
 const KANJI0 = 0x4e00;
 const INVISIBLE = /[\s\u200b-\u200d\u2060\ufeff]+/g;
 
@@ -118,7 +121,7 @@ function packImage(mime, bytes) {
 function unpackImage(b) {
   if (b.length < 6 || DEC.decode(b.slice(0, 4)) !== "LIMG") throw new Error("画像の暗号文ではありません");
   const mime = DEC.decode(b.slice(5, 5 + b[4]));
-  if (!IMG_MIMES.includes(mime)) throw new Error("対応していない画像形式です");
+  if (!PACK_MIMES.includes(mime)) throw new Error("対応していない形式です");
   return { mime, bytes: b.slice(5 + b[4]) };
 }
 
@@ -283,6 +286,19 @@ async function textExtract(text, pass) {
   if (at < 0) throw new Error("隠し文章が見つかりません(送受信の途中で消えた可能性があります)");
   const pt = await l2Open(u.slice(at + TEXT_MAGIC.length), pass);
   return DEC.decode(pt);
+}
+
+// ---- 長文(圧縮して漢字方式で送る) ----
+const canZip = typeof CompressionStream !== "undefined" && typeof DecompressionStream !== "undefined";
+const zipBytes = async (u8, mode) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(mode === "c" ? new CompressionStream("deflate-raw") : new DecompressionStream("deflate-raw"))).arrayBuffer());
+async function longTextEncryptParts(text, pass) {
+  const raw = ENC.encode(text);
+  return canZip ? imgEncryptParts(await zipBytes(raw, "c"), TEXT_Z, pass) : imgEncryptParts(raw, TEXT_RAW, pass);
+}
+async function packedToText(mime, bytes) {
+  if (mime === TEXT_RAW) return DEC.decode(bytes);
+  if (!canZip) throw new Error("このブラウザは圧縮した文章を開けません。新しいSafariかChromeで開いてください");
+  return DEC.decode(await zipBytes(bytes, "d"));
 }
 
 async function fingerprint(pass) {
